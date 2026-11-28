@@ -10,7 +10,9 @@ import {
   isMembersApiPath,
   isMembersOnlyPath,
   isMembersPagePath,
+  isRelativeLoginLocation,
   loginCallbackUrl,
+  loginRedirectLocation,
 } from "../src/lib/members-auth-gate.ts";
 
 const APP_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "app");
@@ -93,6 +95,21 @@ test("loginCallbackUrl drops RSC prefetch query keys", () => {
   assert.equal(loginCallbackUrl("/portal/officers", rsc), "/portal/officers?tab=1");
 });
 
+test("loginRedirectLocation is always a relative /login path", () => {
+  assert.equal(
+    loginRedirectLocation("/portal/officers"),
+    "/login?callbackUrl=%2Fportal%2Fofficers",
+  );
+  const rsc = new URLSearchParams({ _rsc: "abc", tab: "1" });
+  assert.equal(
+    loginRedirectLocation("/portal/officers", rsc),
+    "/login?callbackUrl=%2Fportal%2Fofficers%3Ftab%3D1",
+  );
+  assert.equal(isRelativeLoginLocation(loginRedirectLocation("/portal")), true);
+  assert.equal(isRelativeLoginLocation("https://localhost:5103/login?callbackUrl=%2Fportal"), false);
+  assert.equal(isRelativeLoginLocation("http://127.0.0.1:3047/login"), false);
+});
+
 test("members path helpers classify portal, setup, admin, and APIs", () => {
   for (const path of ["/portal", "/portal/", "/portal/officers", "/portal/chat/x", "/setup", "/admin/users"]) {
     assert.equal(isMembersPagePath(path), true, path);
@@ -130,7 +147,7 @@ test("crawls every portal route signed-out and finds no protected content (plain
       const { status, location, body } = await runMiddleware(variant.url, { headers: variant.headers });
       const ctx = `${path} (${variant.label})`;
       assert.ok(status === 307 || status === 308, `${ctx}: expected redirect, got ${status}`);
-      assert.match(location, /\/login/, `${ctx}: Location ${location}`);
+      assert.equal(isRelativeLoginLocation(location), true, `${ctx}: Location must be relative, got ${location}`);
       const expectedCb = loginCallbackUrl(path, new URL(variant.url, "http://localhost:3047").searchParams);
       const locUrl = new URL(location, "http://localhost:3047");
       assert.equal(locUrl.searchParams.get("callbackUrl"), expectedCb, `${ctx}: callbackUrl`);
@@ -148,7 +165,7 @@ test("crawls other members-only pages signed-out (setup, admin) the same way", a
   for (const path of pages) {
     const { status, location, body } = await runMiddleware(path);
     assert.ok(status === 307 || status === 308, `${path}: ${status}`);
-    assert.match(location, /\/login/, path);
+    assert.equal(isRelativeLoginLocation(location), true, `${path}: ${location}`);
     assert.equal(findProtectedContent(body).length, 0, path);
     const rsc = await runMiddleware(`${path}?_rsc=1`, { headers: { RSC: "1" } });
     assert.ok(rsc.status === 307 || rsc.status === 308, `${path} RSC: ${rsc.status}`);
@@ -179,4 +196,24 @@ test("public and auth routes are not redirected by the members gate", async () =
     assert.equal(location, "");
     assert.equal(findProtectedContent(body).length, 0, path);
   }
+});
+
+test("signed-out redirect stays relative when the request host is an internal listen address", async () => {
+  if (!process.env.NEXTAUTH_SECRET) {
+    process.env.NEXTAUTH_SECRET = "portal-auth-gate-test-secret";
+  }
+  const url = new URL("/portal/officers", "http://localhost:5103");
+  const req = new NextRequest(url, {
+    headers: {
+      host: "localhost:5103",
+      "x-forwarded-host": "lodge.example.org",
+      "x-forwarded-proto": "https",
+    },
+  });
+  const res = await middleware(req);
+  const location = res.headers.get("location") ?? "";
+  assert.ok(res.status === 307 || res.status === 308, String(res.status));
+  assert.equal(location, "/login?callbackUrl=%2Fportal%2Fofficers");
+  assert.equal(location.includes("localhost"), false);
+  assert.equal(location.includes("5103"), false);
 });

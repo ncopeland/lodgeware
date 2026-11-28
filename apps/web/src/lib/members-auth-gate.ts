@@ -46,6 +46,17 @@ export function loginCallbackUrl(pathname: string, searchParams?: URLSearchParam
   return query ? `${path}?${query}` : path;
 }
 
+
+/** Relative sign-in path. Always relative so Location never exposes the internal listen host. */
+export function loginRedirectLocation(pathname: string, searchParams?: URLSearchParams): string {
+  return `/login?callbackUrl=${encodeURIComponent(loginCallbackUrl(pathname, searchParams))}`;
+}
+
+/** True when Location is a same-origin sign-in path, not an absolute internal URL. */
+export function isRelativeLoginLocation(location: string): boolean {
+  return location.startsWith("/login?") || location === "/login";
+}
+
 /**
  * Strings that must never appear in a signed-out response body for a
  * members-only route. Includes known leak text from portal pages/layout.

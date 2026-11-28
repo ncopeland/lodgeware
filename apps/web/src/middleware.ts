@@ -5,7 +5,7 @@ import { clientIpFrom, rateLimitLogin } from "@/lib/auth-rate-limit";
 import {
   isMembersApiPath,
   isMembersPagePath,
-  loginCallbackUrl,
+  loginRedirectLocation,
 } from "@/lib/members-auth-gate";
 
 function withSecurityHeaders(res: NextResponse) {
@@ -59,14 +59,14 @@ export async function middleware(req: NextRequest) {
           NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
         );
       }
-      const login = req.nextUrl.clone();
-      login.pathname = "/login";
-      login.search = "";
-      login.searchParams.set(
-        "callbackUrl",
-        loginCallbackUrl(pathname, req.nextUrl.searchParams),
-      );
-      return withSecurityHeaders(NextResponse.redirect(login));
+      // Relative Location so a request that reached Next as localhost:<port>
+      // (demo proxies, forwarded proto only) does not send browsers to the
+      // internal host. X-Forwarded-Host is not used as the origin: a spoofed
+      // header would otherwise become an open redirect.
+      const location = loginRedirectLocation(pathname, req.nextUrl.searchParams);
+      const res = NextResponse.redirect(new URL(location, req.url));
+      res.headers.set("Location", location);
+      return withSecurityHeaders(res);
     }
   }
 
