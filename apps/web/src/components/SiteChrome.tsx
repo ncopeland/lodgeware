@@ -1,7 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { usePathname } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import { navItemIsActive } from "../lib/nav-active";
+
+function NavLink({
+  href,
+  className,
+  children,
+}: {
+  href: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const pathname = usePathname() ?? "/";
+  const active = navItemIsActive(href, pathname);
+  const classes = [className, active ? "is-active" : null].filter(Boolean).join(" ");
+  return (
+    <Link
+      href={href}
+      className={classes || undefined}
+      aria-current={active ? "page" : undefined}
+    >
+      {children}
+    </Link>
+  );
+}
 
 export function SiteHeader({
   lodgeName,
@@ -68,35 +93,35 @@ export function SiteHeader({
             setOpen(false);
           }}
         >
-          <Link href="/history">History</Link>
-          <Link href="/gallery">Gallery</Link>
-          {showCalendar ? <Link href="/calendar">Calendar</Link> : null}
-          <Link href="/visit">Visit</Link>
-          <Link href="/join">Join</Link>
-          <Link href="/what-is-masonry">Masonry</Link>
+          <NavLink href="/history">History</NavLink>
+          <NavLink href="/gallery">Gallery</NavLink>
+          {showCalendar ? <NavLink href="/calendar">Calendar</NavLink> : null}
+          <NavLink href="/visit">Visit</NavLink>
+          <NavLink href="/join">Join</NavLink>
+          <NavLink href="/what-is-masonry">Masonry</NavLink>
           {inlinePages.map((p) => (
-            <Link key={p.slug} href={`/p/${p.slug}`}>
+            <NavLink key={p.slug} href={`/p/${p.slug}`}>
               {p.title}
-            </Link>
+            </NavLink>
           ))}
           {morePages.length ? (
             <details className="nav-more">
               <summary>More</summary>
               <div className="nav-more-menu">
                 {morePages.map((p) => (
-                  <Link key={p.slug} href={`/p/${p.slug}`}>
+                  <NavLink key={p.slug} href={`/p/${p.slug}`}>
                     {p.title}
-                  </Link>
+                  </NavLink>
                 ))}
               </div>
             </details>
           ) : null}
-          <Link href="/portal" className="nav-cta">
+          <NavLink href="/portal" className="nav-cta">
             Members
-          </Link>
-          <Link href="/install" className="nav-install">
+          </NavLink>
+          <NavLink href="/install" className="nav-install">
             Get the app
-          </Link>
+          </NavLink>
         </nav>
       </div>
     </header>

@@ -4,6 +4,7 @@ LodgeWare versions follow [semver](https://semver.org). Each production host can
 
 ## Unreleased
 
+- The current page in the public site navigation is marked with the same gold underline used on hover, on desktop and in the phone menu. Nested paths such as `/calendar/events` keep the parent item current; a Home link matches only the exact home page. The current link also has `aria-current="page"`.
 - The word “LodgeWare” in the “Powered by LodgeWare” footer is a same-tab link to https://lodgeware.net. “Powered by” stays plain text. The link uses the theme’s footer link style.
 
 ## v0.8.1 — 2026-11-28
