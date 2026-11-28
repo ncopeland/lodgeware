@@ -2,6 +2,10 @@
 
 LodgeWare versions follow [semver](https://semver.org). Each production host can run one versioned codebase; per-lodge state (tenant file, `.env`, database, uploads) lives in a data directory and is not replaced by an upgrade.
 
+## Unreleased
+
+- The word “LodgeWare” in the “Powered by LodgeWare” footer is a same-tab link to https://lodgeware.net. “Powered by” stays plain text. The link uses the theme’s footer link style.
+
 ## v0.8.1 — 2026-11-28
 
 - Security: update vulnerable dependencies. `next` and `eslint-config-next` move from 15.5.25 to 15.5.29 (image-optimization RCE, server-action DoS, cache poisoning, and related 15.5.x fixes). npm overrides pin `postcss` 8.5.34, `@auth/core` 0.41.3, `cookie` 0.7.2, `deepmerge-ts` 8.0.2, and `effect` 3.22.5 so `npm audit` is clean without a Prisma 7 or next-auth 5 major upgrade.

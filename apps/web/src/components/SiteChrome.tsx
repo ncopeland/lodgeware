@@ -149,7 +149,10 @@ export function SiteFooter({
             Install app
           </a>
         </p>
-        <p className="muted tiny">Powered by LodgeWare</p>
+        <p className="muted tiny">
+          Powered by{" "}
+          <a href="https://lodgeware.net">LodgeWare</a>
+        </p>
       </div>
     </footer>
   );
