@@ -6,6 +6,7 @@ import {
   isMembersApiPath,
   isMembersPagePath,
   loginRedirectLocation,
+  requestPublicOrigin,
 } from "@/lib/members-auth-gate";
 
 function withSecurityHeaders(res: NextResponse) {
@@ -59,14 +60,19 @@ export async function middleware(req: NextRequest) {
           NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
         );
       }
-      // Relative Location so a request that reached Next as localhost:<port>
-      // (demo proxies, forwarded proto only) does not send browsers to the
-      // internal host. X-Forwarded-Host is not used as the origin: a spoofed
-      // header would otherwise become an open redirect.
-      const location = loginRedirectLocation(pathname, req.nextUrl.searchParams);
-      const res = NextResponse.redirect(new URL(location, req.url));
-      res.headers.set("Location", location);
-      return withSecurityHeaders(res);
+      // Next.js middleware requires an absolute Location. Build it from the
+      // configured public site URL (NEXTAUTH_URL), not the internal listen
+      // host. X-Forwarded-Host is only a fallback when NEXTAUTH_URL is unset;
+      // a spoofed header must not override the configured origin.
+      const origin = requestPublicOrigin({
+        nextAuthUrl: process.env.NEXTAUTH_URL,
+        forwardedHost: req.headers.get("x-forwarded-host"),
+        forwardedProto: req.headers.get("x-forwarded-proto"),
+        host: req.headers.get("host"),
+        requestOrigin: req.nextUrl.origin,
+      });
+      const location = loginRedirectLocation(pathname, req.nextUrl.searchParams, origin);
+      return withSecurityHeaders(NextResponse.redirect(location));
     }
   }
 

@@ -46,15 +46,103 @@ export function loginCallbackUrl(pathname: string, searchParams?: URLSearchParam
   return query ? `${path}?${query}` : path;
 }
 
-
-/** Relative sign-in path. Always relative so Location never exposes the internal listen host. */
-export function loginRedirectLocation(pathname: string, searchParams?: URLSearchParams): string {
+/** Sign-in path with callback; always starts with /login. */
+export function loginRedirectPath(pathname: string, searchParams?: URLSearchParams): string {
   return `/login?callbackUrl=${encodeURIComponent(loginCallbackUrl(pathname, searchParams))}`;
 }
 
-/** True when Location is a same-origin sign-in path, not an absolute internal URL. */
-export function isRelativeLoginLocation(location: string): boolean {
-  return location.startsWith("/login?") || location === "/login";
+function firstHeaderHop(value: string | null | undefined): string {
+  if (!value) return "";
+  return value.split(",")[0].trim();
+}
+
+function hostnameOf(hostOrUrl: string): string {
+  const raw = hostOrUrl.trim();
+  if (!raw) return "";
+  try {
+    const url = raw.includes("://") ? new URL(raw) : new URL(`http://${raw}`);
+    return (url.hostname || "").toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+/** Loopback / wildcard listen addresses that must not appear in a public Location. */
+export function isInternalListenHost(hostOrUrl: string): boolean {
+  const host = hostnameOf(hostOrUrl);
+  return host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "0.0.0.0";
+}
+
+function originFromHost(proto: string, host: string): string | null {
+  const protocol = proto === "http" || proto === "https" ? proto : "https";
+  const cleaned = firstHeaderHop(host);
+  if (!cleaned || isInternalListenHost(cleaned)) return null;
+  try {
+    return new URL(`${protocol}://${cleaned}`).origin;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Public site origin for a login redirect.
+ * Prefer NEXTAUTH_URL so a spoofed X-Forwarded-Host cannot open-redirect.
+ * Otherwise use a non-internal X-Forwarded-Host or Host. Last resort is the
+ * request origin (dev / direct listen).
+ */
+export function requestPublicOrigin(opts: {
+  nextAuthUrl?: string | null;
+  forwardedHost?: string | null;
+  forwardedProto?: string | null;
+  host?: string | null;
+  requestOrigin?: string | null;
+}): string {
+  const configured = opts.nextAuthUrl?.trim();
+  if (configured) {
+    try {
+      return new URL(configured).origin;
+    } catch {
+      /* fall through */
+    }
+  }
+  const forwarded = originFromHost(firstHeaderHop(opts.forwardedProto) || "https", opts.forwardedHost ?? "");
+  if (forwarded) return forwarded;
+  const fromHost = originFromHost(
+    firstHeaderHop(opts.forwardedProto) ||
+      (opts.requestOrigin && opts.requestOrigin.startsWith("http:") ? "http" : "https"),
+    opts.host ?? "",
+  );
+  if (fromHost) return fromHost;
+  if (opts.requestOrigin) {
+    try {
+      return new URL(opts.requestOrigin).origin;
+    } catch {
+      /* fall through */
+    }
+  }
+  return "http://localhost";
+}
+
+/** Absolute login Location. Next.js middleware rejects relative Location values. */
+export function loginRedirectLocation(
+  pathname: string,
+  searchParams: URLSearchParams | undefined,
+  origin: string,
+): string {
+  const url = new URL(loginRedirectPath(pathname, searchParams), origin);
+  return url.toString();
+}
+
+export function isSafeLoginLocation(location: string, expectedOrigin?: string): boolean {
+  try {
+    const url = new URL(location);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+    if (url.pathname !== "/login") return false;
+    if (expectedOrigin && url.origin !== expectedOrigin) return false;
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
