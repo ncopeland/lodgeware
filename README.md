@@ -63,7 +63,7 @@ export ADMIN_PASSWORD='choose-a-long-password'
 docker compose up --build
 ```
 
-The published image, once CI has pushed a tag, is `ghcr.io/ncopeland/lodgeware`. To use it instead of building locally, set `image: ghcr.io/ncopeland/lodgeware:v0.8.0` in `docker-compose.yml` (or pull that tag and retag it as `lodgeware:local`).
+The published image, once CI has pushed a tag, is `ghcr.io/ncopeland/lodgeware`. To use it instead of building locally, set `image: ghcr.io/ncopeland/lodgeware:v0.8.1` in `docker-compose.yml` (or pull that tag and retag it as `lodgeware:local`).
 
 Automatic TLS with Caddy: set `LODGEWARE_DOMAIN` to a hostname that already points at the machine, then `docker compose --profile caddy up --build`.
 
@@ -127,7 +127,7 @@ Important fields:
 **systemd / multi-instance host:** `deploy/upgrade.sh` backs up each selected instance, builds in a release directory, runs tests and a release check, flips the `current` symlink, restarts the unit, smokes the instance, and rolls back on failure. See [RELEASE.md](RELEASE.md) and [docs/backups.md](docs/backups.md).
 
 ```bash
-sudo deploy/upgrade.sh --slug mylodge --ref v0.8.0
+sudo deploy/upgrade.sh --slug mylodge --ref v0.8.1
 ```
 
 ## Stack

@@ -64,13 +64,13 @@ Stop it with `docker compose down`. **Do not** add `-v` unless you intend to del
 
 ### Using the published image
 
-Once the `v0.8.0` image is published, you can skip the local build:
+Once the `v0.8.1` image is published, you can skip the local build:
 
 ```bash
-docker pull ghcr.io/ncopeland/lodgeware:v0.8.0
+docker pull ghcr.io/ncopeland/lodgeware:v0.8.1
 ```
 
-Then either retag it as `lodgeware:local` (the name `docker-compose.yml` uses) or change the `image:` line in `docker-compose.yml` to `ghcr.io/ncopeland/lodgeware:v0.8.0`. After that, `docker compose up -d` is enough; you do not need `--build`.
+Then either retag it as `lodgeware:local` (the name `docker-compose.yml` uses) or change the `image:` line in `docker-compose.yml` to `ghcr.io/ncopeland/lodgeware:v0.8.1`. After that, `docker compose up -d` is enough; you do not need `--build`.
 
 ## First-run data
 
@@ -186,7 +186,7 @@ See [integrations-grandview.md](integrations-grandview.md). If the key is missin
 
 ### Web Push (not in this release)
 
-The installable web app does not yet send push notifications. When that ships, it will use lodge-generated VAPID keys (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`). There will be no shared push service. You can already reserve those names in `.env` if you like; they have no effect in v0.8.0. A future build will use a command such as `npx web-push generate-vapid-keys`.
+The installable web app does not yet send push notifications. When that ships, it will use lodge-generated VAPID keys (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`). There will be no shared push service. You can already reserve those names in `.env` if you like; they have no effect in v0.8.1. A future build will use a command such as `npx web-push generate-vapid-keys`.
 
 ### Maps
 
@@ -311,8 +311,8 @@ On start, the image runs `prisma migrate deploy` against the existing database. 
 ```bash
 # example: return to the previous published tag
 # (edit docker-compose.yml so image: is the older tag, or retag it as lodgeware:local)
-docker pull ghcr.io/ncopeland/lodgeware:v0.8.0
-docker tag ghcr.io/ncopeland/lodgeware:v0.8.0 lodgeware:local
+docker pull ghcr.io/ncopeland/lodgeware:v0.8.1
+docker tag ghcr.io/ncopeland/lodgeware:v0.8.1 lodgeware:local
 docker compose up -d
 ```
 
