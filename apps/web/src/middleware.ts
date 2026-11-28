@@ -1,12 +1,25 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { getToken } from "next-auth/jwt";
 import { SECURITY_HEADERS } from "@/lib/security-headers";
 import { clientIpFrom, rateLimitLogin } from "@/lib/auth-rate-limit";
+import {
+  isMembersApiPath,
+  isMembersPagePath,
+  loginCallbackUrl,
+} from "@/lib/members-auth-gate";
 
 function withSecurityHeaders(res: NextResponse) {
   for (const h of SECURITY_HEADERS) {
     res.headers.set(h.key, h.value);
   }
   return res;
+}
+
+async function hasSessionJwt(req: NextRequest): Promise<boolean> {
+  const secret = process.env.NEXTAUTH_SECRET;
+  if (!secret) return false;
+  const token = await getToken({ req, secret });
+  return Boolean(token);
 }
 
 export async function middleware(req: NextRequest) {
@@ -36,6 +49,24 @@ export async function middleware(req: NextRequest) {
           },
         ),
       );
+    }
+  }
+
+  if (isMembersPagePath(pathname) || isMembersApiPath(pathname)) {
+    if (!(await hasSessionJwt(req))) {
+      if (isMembersApiPath(pathname)) {
+        return withSecurityHeaders(
+          NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
+        );
+      }
+      const login = req.nextUrl.clone();
+      login.pathname = "/login";
+      login.search = "";
+      login.searchParams.set(
+        "callbackUrl",
+        loginCallbackUrl(pathname, req.nextUrl.searchParams),
+      );
+      return withSecurityHeaders(NextResponse.redirect(login));
     }
   }
 
