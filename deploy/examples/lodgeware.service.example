@@ -1,0 +1,22 @@
+[Unit]
+Description=LodgeWare (example)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/lodgeware/apps/web
+Environment=NODE_ENV=production
+Environment=PORT=3047
+Environment=HOST=0.0.0.0
+Environment=LODGEWARE_ROOT=/opt/lodgeware
+EnvironmentFile=/opt/lodgeware/data/example/.env
+Environment=LODGEWARE_DATA=/opt/lodgeware/data/example
+# Port comes from PORT=3047 — do not also pass -p, or next start gets -p twice.
+ExecStart=/usr/bin/npm run start -- -H 0.0.0.0
+Restart=always
+RestartSec=3
+# Runs as root today; dropping privileges is a follow-up (do not change in this pass).
+User=root
+
+[Install]
+WantedBy=multi-user.target

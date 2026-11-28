@@ -1,0 +1,85 @@
+# LodgeWare — self-host with Docker.
+#
+# Quickstart (HTTP on port 3000):
+#   docker compose up --build
+#
+# With automatic TLS (Caddy). Set LODGEWARE_DOMAIN to a hostname that points at this machine:
+#   LODGEWARE_DOMAIN=lodge.example.com docker compose --profile caddy up --build
+#
+# First run: either set LODGE_NAME / LODGE_NUMBER / ADMIN_PASSWORD (and optionally
+# LODGE_IMPORT), or open http://localhost:3000/ and use the setup wizard.
+# Data (tenant.json, .env, dev.db, uploads) lives in the lodgeware-data volume.
+
+services:
+  lodgeware:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: lodgeware:local
+    restart: unless-stopped
+    environment:
+      TENANT_SLUG: ${TENANT_SLUG:-mylodge}
+      LODGE_NAME: ${LODGE_NAME:-}
+      LODGE_NUMBER: ${LODGE_NUMBER:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-}
+      NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3000}
+      SITE_URL: ${SITE_URL:-http://localhost:3000}
+      LODGE_IMPORT: ${LODGE_IMPORT:-}
+      # Optional bring-your-own keys (leave empty to disable the feature).
+      AI_PROVIDER: ${AI_PROVIDER:-xai}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_MODEL: ${AI_MODEL:-}
+      XAI_API_KEY: ${XAI_API_KEY:-}
+      XAI_MODEL: ${XAI_MODEL:-}
+      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_SECURE: ${SMTP_SECURE:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      CONTACT_TO: ${CONTACT_TO:-}
+      CONTACT_FROM: ${CONTACT_FROM:-}
+      TURNSTILE_SECRET: ${TURNSTILE_SECRET:-}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
+      GRANDVIEW_API_KEY: ${GRANDVIEW_API_KEY:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+    volumes:
+      - lodgeware-data:/data
+    ports:
+      - "${LODGEWARE_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+
+  caddy:
+    profiles: ["caddy"]
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      lodgeware:
+        condition: service_started
+    environment:
+      LODGEWARE_DOMAIN: ${LODGEWARE_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  lodgeware-data:
+  caddy-data:
+  caddy-config:

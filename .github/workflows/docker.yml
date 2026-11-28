@@ -1,0 +1,78 @@
+name: Docker
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+# No repository secrets are required to build and smoke-test.
+# Publishing to GHCR uses GITHUB_TOKEN on a v* tag only.
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/ncopeland/lodgeware
+
+jobs:
+  smoke:
+    name: Build and smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t lodgeware:local -t lodgeware:ci .
+      - name: Smoke test (no optional third-party keys)
+        run: LODGEWARE_IMAGE=lodgeware:local LODGEWARE_SMOKE_PORT=3000 scripts/docker-smoke.sh
+
+  publish:
+    name: Publish image and GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: smoke
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set tags
+        id: meta
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push multi-arch image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.meta.outputs.tag }}
+            ${{ env.IMAGE }}:${{ steps.meta.outputs.version }}
+            ${{ env.IMAGE }}:latest
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          NOTES="docs/github-release-${TAG}.md"
+          ARGS=(--verify-tag --title "LodgeWare ${TAG}")
+          if [ -f "$NOTES" ]; then
+            ARGS+=(--notes-file "$NOTES")
+          else
+            ARGS+=(--notes "See CHANGELOG.md for ${TAG}. Image: ${IMAGE}:${TAG}")
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" "${ARGS[@]}"
+          else
+            gh release create "$TAG" "${ARGS[@]}"
+          fi

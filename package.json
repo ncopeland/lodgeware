@@ -1,0 +1,18 @@
+{
+  "name": "lodgeware",
+  "version": "0.8.0",
+  "private": false,
+  "license": "GPL-2.0-or-later",
+  "description": "Free and open-source website and members portal for Masonic lodges.",
+  "homepage": "https://lodgeware.ilionit.com",
+  "bugs": {
+    "email": "hello@ilionit.com"
+  },
+  "scripts": {
+    "test": "npm test --prefix apps/web",
+    "lint": "npm run lint --prefix apps/web",
+    "typecheck": "npm run typecheck --prefix apps/web",
+    "build": "npm run build --prefix apps/web",
+    "release": "bash scripts/release.sh"
+  }
+}

@@ -1,0 +1,107 @@
+{
+  "slug": "example",
+  "name": "Example Lodge",
+  "number": "1",
+  "jurisdiction": "Grand Lodge of Iowa, A.F. & A.M.",
+  "city": "Example City",
+  "state": "IA",
+  "timezone": "America/Chicago",
+  "affiliation": "mainstream",
+  "jurisdictionAuto": true,
+  "branding": {
+    "primary": "#1B2A4A",
+    "accent": "#C9A24A",
+    "bg": "#F4F1E8",
+    "ink": "#1C1917"
+  },
+  "modules": {
+    "trestleboard": true,
+    "calendar": true,
+    "minutes": true,
+    "officers": true,
+    "roster": true,
+    "dues": true,
+    "pipeline": true,
+    "tasks": true,
+    "chat": true,
+    "stripe": false,
+    "ai_assistant": false
+  },
+  "integrations": {
+    "grandview": {
+      "enabled": false,
+      "host": "",
+      "ouId": "",
+      "scopes": [],
+      "allowLocalHandoffNotes": true,
+      "allowLocalOnlyEvents": true,
+      "notes": "Grand View is off by default."
+    }
+  },
+  "petition": {
+    "enabled": true,
+    "pdfEnabled": true,
+    "onlineEnabled": true,
+    "grandviewSync": false,
+    "feeCheckout": false,
+    "defaultFeeCents": 0
+  },
+  "payments": {
+    "enabled": false,
+    "currency": "USD",
+    "allowPartial": true,
+    "allowCashCheck": true,
+    "providers": {
+      "stripe": {
+        "enabled": false,
+        "mode": "checkout",
+        "publishableKeyEnv": "STRIPE_PUBLISHABLE_KEY",
+        "secretKeyEnv": "STRIPE_SECRET_KEY",
+        "webhookSecretEnv": "STRIPE_WEBHOOK_SECRET",
+        "statementDescriptor": "EXAMPLE LODGE"
+      },
+      "paypal": {
+        "enabled": false
+      }
+    }
+  },
+  "meeting": {
+    "stated": "Second Thursday of each month",
+    "time": "7:00 PM",
+    "notes": "Sample meeting schedule for the example tenant."
+  },
+  "address": {
+    "street": "100 Sample Street",
+    "city": "Example City",
+    "state": "IA",
+    "zip": "50000",
+    "venueNote": "Fictional meeting place for Example Lodge No. 1."
+  },
+  "mailing": {
+    "street": "P.O. Box 1",
+    "city": "Example City",
+    "state": "IA",
+    "zip": "50000"
+  },
+  "contact": {
+    "phone": "555-010-0001",
+    "email": "secretary@example.com",
+    "public": false,
+    "source": "Sample data \u2014 not a real member address"
+  },
+  "authentikGroups": {},
+  "publicCopy": {
+    "shortName": "Example Lodge",
+    "applicationName": "Example Lodge",
+    "titleDefault": "Example Lodge No. 1 | Example City, Iowa",
+    "titleTemplate": "%s | Example Lodge No. 1",
+    "metaDescription": "Example Lodge No. 1 is a sample LodgeWare tenant used to try the software. It is not a real Masonic lodge.",
+    "manifestDescription": "Example Lodge No. 1 (sample data only).",
+    "headerLine": "A.F. & A.M. \u00b7 Example City, Iowa",
+    "footerLine": "Example Lodge No. 1 A.F. & A.M. \u00b7 Example City, Iowa",
+    "heroBadge": "Sample LodgeWare tenant \u2014 not a real lodge",
+    "heroLead": "This is Example Lodge No. 1, a fictional LodgeWare tenant for trying the software. Stated meetings are listed as the second Thursday at 7:00 PM (sample data).",
+    "heroDefaultAlt": "Lodge photograph",
+    "heroDefaultCaption": "Lodge photograph"
+  }
+}

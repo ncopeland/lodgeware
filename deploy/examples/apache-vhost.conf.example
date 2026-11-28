@@ -1,0 +1,16 @@
+# Example HTTP vhost after certbot has added the HTTPS redirect.
+# Proxy an additional LodgeWare instance on the app host (port 3048).
+# Do not copy this over an existing lodge's vhost.
+<VirtualHost *:80>
+    ServerName lodge.example.com
+    ServerAdmin admin@example.com
+    ProxyPreserveHost On
+    AllowEncodedSlashes NoDecode
+    ProxyPass / http://127.0.0.1:3048/ nocanon
+    ProxyPassReverse / http://127.0.0.1:3048/
+    ErrorLog ${APACHE_LOG_DIR}/lodge.example.com-error.log
+    CustomLog ${APACHE_LOG_DIR}/lodge.example.com-access.log combined
+    RewriteEngine on
+    RewriteCond %{SERVER_NAME} =lodge.example.com
+    RewriteRule ^ https://%{SERVER_NAME}%{REQUEST_URI} [END,NE,R=permanent]
+</VirtualHost>

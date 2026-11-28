@@ -1,0 +1,6 @@
+# Optional TLS terminator for docker compose --profile caddy.
+# Set LODGEWARE_DOMAIN (and, for a public name, DNS pointing at this host).
+# Caddy issues Let's Encrypt certificates automatically.
+{$LODGEWARE_DOMAIN:localhost} {
+	reverse_proxy lodgeware:3000
+}

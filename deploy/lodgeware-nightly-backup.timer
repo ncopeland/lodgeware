@@ -1,0 +1,10 @@
+[Unit]
+Description=Run LodgeWare nightly backups at 02:15 America/Chicago
+
+[Timer]
+OnCalendar=*-*-* 02:15:00
+Persistent=yes
+AccuracySec=5min
+
+[Install]
+WantedBy=timers.target

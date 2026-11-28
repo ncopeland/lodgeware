@@ -1,0 +1,15 @@
+name: Feature request
+description: A change or addition you would like LodgeWare to make.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you need
+      description: The lodge problem this would solve. No member data please.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: A possible approach (optional)

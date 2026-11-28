@@ -1,0 +1,114 @@
+{
+  "slug": "testlodge",
+  "name": "Test Lodge",
+  "number": "999",
+  "jurisdiction": "Grand Lodge of Example (TEST DATA)",
+  "city": "Example City",
+  "state": "IA",
+  "timezone": "America/Chicago",
+  "branding": {
+    "primary": "#1a2744",
+    "accent": "#b8973a",
+    "bg": "#f4f1e8",
+    "ink": "#1c1917"
+  },
+  "modules": {
+    "trestleboard": true,
+    "calendar": true,
+    "minutes": true,
+    "officers": true,
+    "roster": true,
+    "dues": true,
+    "pipeline": true,
+    "tasks": true,
+    "chat": true,
+    "stripe": true,
+    "ai_assistant": true
+  },
+  "integrations": {
+    "grandview": {
+      "enabled": false,
+      "host": "",
+      "ouId": "",
+      "scopes": [],
+      "allowLocalHandoffNotes": true,
+      "allowLocalOnlyEvents": true,
+      "notes": "TEST DATA \u2014 Grand View is not connected for this sample lodge."
+    }
+  },
+  "petition": {
+    "enabled": true,
+    "pdfEnabled": false,
+    "onlineEnabled": true,
+    "grandviewSync": false,
+    "feeCheckout": false,
+    "defaultFeeCents": 0
+  },
+  "payments": {
+    "enabled": true,
+    "currency": "USD",
+    "allowPartial": true,
+    "allowCashCheck": true,
+    "providers": {
+      "stripe": {
+        "enabled": true,
+        "mode": "checkout",
+        "publishableKeyEnv": "STRIPE_PUBLISHABLE_KEY",
+        "secretKeyEnv": "STRIPE_SECRET_KEY",
+        "webhookSecretEnv": "STRIPE_WEBHOOK_SECRET",
+        "statementDescriptor": "TEST LODGE 999"
+      },
+      "paypal": {
+        "enabled": false
+      }
+    }
+  },
+  "meeting": {
+    "stated": "First Monday of each month (TEST DATA)",
+    "time": "7:00 PM",
+    "notes": "This is a sample LodgeWare tenant, not a real lodge."
+  },
+  "address": {
+    "street": "100 Sample Street",
+    "city": "Example City",
+    "state": "IA",
+    "zip": "50000",
+    "venueNote": "Fictional meeting place for Test Lodge No. 999."
+  },
+  "mailing": {
+    "street": "P.O. Box 999",
+    "city": "Example City",
+    "state": "IA",
+    "zip": "50000"
+  },
+  "contact": {
+    "phone": "555-010-0999",
+    "email": "testlodge999@example.com",
+    "public": false,
+    "source": "TEST DATA \u2014 never a real member address"
+  },
+  "authentikGroups": {},
+  "publicCopy": {
+    "shortName": "Test 999",
+    "applicationName": "Test LodgeWare",
+    "titleDefault": "Test Lodge No. 999 | Example City, Iowa (TEST DATA)",
+    "titleTemplate": "%s | Test Lodge No. 999",
+    "metaDescription": "Test Lodge No. 999 is a sample LodgeWare tenant used for development. It is not a real Masonic lodge.",
+    "manifestDescription": "Test Lodge No. 999 (sample data only).",
+    "headerLine": "A.F. & A.M. \u00b7 Example City, Iowa (TEST DATA)",
+    "footerLine": "Test Lodge No. 999 A.F. & A.M. \u00b7 Example City, Iowa (TEST DATA)",
+    "heroBadge": "Sample LodgeWare tenant \u2014 not a real lodge",
+    "heroLead": "This is Test Lodge No. 999, a clearly fictional LodgeWare instance for trying the software. Stated meetings are listed as the first Monday at 7:00 PM (sample data).",
+    "heroDefaultAlt": "Sample lodge photograph",
+    "heroDefaultCaption": "Sample image",
+    "sinceTitle": "About this sample",
+    "sinceBody": "Test Lodge No. 999 exists only so you can try LodgeWare without using a real lodge's data.",
+    "galleryTitle": "Sample gallery",
+    "galleryIntro": "Sample gallery for Test Lodge No. 999. Upload your own photos; none are bundled.",
+    "contactFromName": "Test Lodge Website",
+    "contactSubjectPrefix": "Test Lodge #999 contact (TEST DATA)",
+    "petitionFeeHelp": "Test Lodge No. 999 does not collect a real petition fee. This is sample software only.",
+    "petitionFeeCashNote": "No real petition fee \u2014 this is Test Lodge No. 999 sample data.",
+    "remittanceHelp": "Sample remittance ledger for Test Lodge No. 999. Not real money."
+  }
+}

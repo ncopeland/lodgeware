@@ -1,0 +1,48 @@
+[Unit]
+Description=@DESCRIPTION@
+After=network.target
+
+[Service]
+Type=simple
+User=@USER@
+Group=@GROUP@
+WorkingDirectory=@DATA@/current/apps/web
+Environment=NODE_ENV=production
+Environment=PORT=@PORT@
+Environment=HOST=0.0.0.0
+Environment=HOME=@DATA@
+EnvironmentFile=@DATA@/.env
+# Force the active release after EnvironmentFile so a stale LODGEWARE_ROOT in .env cannot point at the git tree.
+Environment=LODGEWARE_ROOT=@DATA@/current
+Environment=LODGEWARE_DATA=@DATA@
+# Start Next directly so npm does not need a writable cache.
+ExecStart=/usr/bin/node ./node_modules/next/dist/bin/next start -H 0.0.0.0
+Restart=always
+RestartSec=3
+TimeoutStartSec=60
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectClock=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0027
+ReadWritePaths=@DATA@
+# The shared release tree stays read-only (ProtectSystem=strict). Next.js
+# image cache is not bind-mounted: BindPaths through the current symlink
+# failed with exit 226/NAMESPACE.
+
+[Install]
+WantedBy=multi-user.target
