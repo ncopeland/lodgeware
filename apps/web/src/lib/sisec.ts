@@ -26,6 +26,7 @@ import {
 } from "@/lib/content-sanitize";
 import {
   galleryCaptionForDisplay,
+  renderCreditHtml,
   renderLinkedAttributionHtml,
 } from "@/lib/gallery-credit";
 import { fieldDiff } from "@/lib/text-diff";
@@ -247,7 +248,10 @@ export async function proposeGalleryCaption(
     summary: `Update gallery caption: ${preview.after.title}`,
     before: preview.before,
     after: preview.after,
-    previewHtml: `<p><strong>${escapeForPreview(preview.after.title)}</strong></p><p>${escapeForPreview(shownCaption)}</p>${
+    previewHtml: `<p><strong>${escapeForPreview(preview.after.title)}</strong></p><p>${
+      renderCreditHtml(shownCaption, { markdownOnly: true }) ??
+      escapeForPreview(shownCaption)
+    }</p>${
       attributionHtml ? `<p class="muted">${attributionHtml}</p>` : ""
     }`,
   });

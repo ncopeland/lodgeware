@@ -1,20 +1,52 @@
+import { Fragment } from "react";
 import {
+  creditSegments,
   galleryCaptionForDisplay,
-  parseGalleryAttribution,
+  type CreditSegment,
 } from "@/lib/gallery-credit";
 
+function CreditSegments({ segments }: { segments: CreditSegment[] }) {
+  return (
+    <>
+      {segments.map((segment, index) =>
+        segment.type === "text" ? (
+          <Fragment key={index}>{segment.text}</Fragment>
+        ) : (
+          <a
+            key={index}
+            href={segment.href}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {segment.label}
+          </a>
+        ),
+      )}
+    </>
+  );
+}
+
+/** Renders a photo credit. Plain text with no source URL is returned unchanged. */
+export function PhotoCredit({
+  text,
+  markdownOnly = false,
+}: {
+  text: string;
+  markdownOnly?: boolean;
+}) {
+  const segments = creditSegments(text, { markdownOnly });
+  if (!segments) return <>{text}</>;
+  return <CreditSegments segments={segments} />;
+}
+
 export function GalleryAttribution({ attribution }: { attribution: string }) {
-  const parsed = parseGalleryAttribution(attribution);
-  if (!parsed.linked) {
+  const segments = creditSegments(attribution);
+  if (!segments) {
     return <span className="tiny muted">{attribution}</span>;
   }
   return (
     <span className="tiny muted">
-      <a href={parsed.href} target="_blank" rel="noopener noreferrer">
-        {parsed.label}
-      </a>
-      {parsed.date ? `, ${parsed.date}` : null}
-      {parsed.suffix ? parsed.suffix : null}
+      <CreditSegments segments={segments} />
     </span>
   );
 }
@@ -36,7 +68,7 @@ export function GalleryFigureText({
     <figcaption>
       <strong>{title}</strong>
       {droppedCredit ? null : <br />}
-      {shown}
+      {shown ? <PhotoCredit text={shown} markdownOnly /> : shown}
       {attribution ? (
         <>
           <br />
