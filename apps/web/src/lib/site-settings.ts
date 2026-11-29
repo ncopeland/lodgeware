@@ -192,6 +192,8 @@ export const SECTION_FIELDS: Record<SettingsSectionId, FieldDef[]> = {
     { name: "heroBadge", label: "Badge above the lodge name", kind: "text", help: "Optional small banner. Leave blank for none." },
     { name: "heroLead", label: "Intro paragraph", kind: "textarea", rows: 4, help: "Leave blank for an automatic sentence built from the city and meeting schedule." },
     { name: "heroOfficersTitle", label: "Officers list heading", kind: "text", help: "e.g. 2026 Officers. Leave blank to hide the officers list." },
+    { name: "homeOfficersList", label: "Show the officers list on the home page", kind: "checkbox",
+      help: "When on, the home page shows the officers list under the intro (if a heading is set). When off, the home page never shows it." },
     { name: "sinceTitle", label: "History box heading", kind: "text", help: "e.g. Since 1901. Both heading and text are needed to show the box." },
     { name: "sinceBody", label: "History box text", kind: "textarea", rows: 3 },
   ],
@@ -300,6 +302,7 @@ export function currentValues(
       break;
     case "home":
       out.heroImage = s(copy.heroImage);
+      out.homeOfficersList = tenant.homeOfficersList !== false;
       break;
     case "join": {
       const p = tenant.petition ?? {};
@@ -524,6 +527,11 @@ export function applySettings(
       const hero = text(form, "heroImage");
       if (hero && !isValidImagePath(hero)) throw new SettingsError("Main picture must be an uploaded or gallery image.");
       setCopy(copy, "heroImage", hero);
+      const homeOfficersList = bool(form, "homeOfficersList");
+      if (homeOfficersList !== before.homeOfficersList) {
+        if (homeOfficersList) delete next.homeOfficersList;
+        else next.homeOfficersList = false;
+      }
       break;
     }
     case "join": {

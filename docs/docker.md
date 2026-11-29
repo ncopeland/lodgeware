@@ -76,7 +76,7 @@ Example (local tag):
 
 ```bash
 # after a backup of the volume
-docker build -t lodgeware:v0.8.1 .
+docker build -t lodgeware:v0.8.2 .
 # point compose at the new tag, or:
 docker compose up -d
 ```

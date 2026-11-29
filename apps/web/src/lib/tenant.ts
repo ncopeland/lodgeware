@@ -56,6 +56,8 @@ export type TenantConfig = {
     mark?: string;
   };
   modules: LodgeModuleFlags;
+  /** When false, the home page does not show the officers list. Default: show the list when a heading is set. */
+  homeOfficersList?: boolean;
   integrations?: IntegrationsConfig;
   /** Online dues pipes — see docs/payments.md. Off by default. */
   payments?: {
@@ -267,4 +269,10 @@ export async function getLodge() {
   const lodge = await prisma.lodge.findUnique({ where: { slug } });
   if (!lodge) throw new Error(`Lodge not seeded: ${slug}`);
   return lodge;
+}
+
+/** Whether the home page shows the officers list. Default is on. */
+export function isHomeOfficersListVisible(tenant?: TenantConfig | null): boolean {
+  if (!tenant) return true;
+  return tenant.homeOfficersList !== false;
 }

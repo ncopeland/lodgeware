@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getLodge, loadTenantFile, getModules } from "@/lib/tenant";
+import { getLodge, loadTenantFile, getModules, isHomeOfficersListVisible } from "@/lib/tenant";
 import {
   getPublicCopy,
   safeFacebookUrl,
@@ -21,7 +21,8 @@ export default async function HomePage() {
     orderBy: { sortOrder: "asc" },
   });
 
-  const officers = copy.heroOfficersTitle
+  const showHomeOfficers = isHomeOfficersListVisible(tenant);
+  const officers = copy.heroOfficersTitle && showHomeOfficers
     ? await prisma.officerSeat.findMany({
         where: { lodgeId: lodge.id, holderName: { not: null } },
         orderBy: { sortOrder: "asc" },
@@ -65,7 +66,7 @@ export default async function HomePage() {
             No. {lodge.number}
           </h1>
           <p className="lead">{lead}</p>
-          {copy.heroOfficersTitle && officers.length > 0 ? (
+          {showHomeOfficers && copy.heroOfficersTitle && officers.length > 0 ? (
             <div className="hero-officers">
               <h2>{copy.heroOfficersTitle}</h2>
               <ul>

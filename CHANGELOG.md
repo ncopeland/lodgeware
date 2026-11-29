@@ -2,11 +2,11 @@
 
 LodgeWare versions follow [semver](https://semver.org). Each production host can run one versioned codebase; per-lodge state (tenant file, `.env`, database, uploads) lives in a data directory and is not replaced by an upgrade.
 
-## Unreleased
+## v0.8.2 — 2026-11-28
 
+- Security: unauthenticated requests to the members portal, `/setup`, `/admin`, `/api/portal`, and `/api/push` are rejected in middleware before any protected page or API handler runs. Signed-out visitors are redirected to sign in; members APIs return 401. The gate covers plain requests, RSC (`RSC: 1`), and prefetch (`?_rsc=`), so a 307 no longer includes portal page content in the body. Layouts and pages keep their session checks.
 - The members-portal auth redirect uses the lodge's public site URL (`NEXTAUTH_URL`) when building the `Location` header, so signed-out visitors are sent to the public host rather than `localhost` on the internal listen port. Next.js middleware requires an absolute `Location`. A spoofed `X-Forwarded-Host` cannot override the configured origin.
-- Unauthenticated requests to the members portal, `/setup`, `/admin`, `/api/portal`, and `/api/push` are rejected in middleware before any protected page or API handler runs. Signed-out visitors are redirected to sign in; members APIs return 401. The gate covers plain requests, RSC (`RSC: 1`), and prefetch (`?_rsc=`), so a 307 no longer includes portal page content in the body. Layouts and pages keep their session checks. Public `/officers` and `/past-masters` still redirect before loading names when those pages are members-only.
-
+- New per-lodge setting `homeOfficersList` (default on) controls whether the officers list appears on the home page. When off, the home page omits the list even if an officers heading is set. Editable in Website settings, Home section.
 - The current page in the public site navigation is marked with the same gold underline used on hover, on desktop and in the phone menu. Nested paths such as `/calendar/events` keep the parent item current; a Home link matches only the exact home page. The current link also has `aria-current="page"`.
 - The word “LodgeWare” in the “Powered by LodgeWare” footer is a same-tab link to https://lodgeware.net. “Powered by” stays plain text. The link uses the theme’s footer link style.
 
