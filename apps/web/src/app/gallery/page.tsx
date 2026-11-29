@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { getLodge } from "@/lib/tenant";
 import type { Metadata } from "next";
 import { getPublicCopy } from "@/lib/public-copy";
+import { GalleryFigureText, PhotoCredit } from "@/components/GalleryCredit";
 import {
   arrangeAlbumOptions,
   DEFAULT_PER_PAGE,
@@ -164,17 +165,11 @@ export default async function GalleryPage({
                 decoding="async"
               />
             </a>
-            <figcaption>
-              <strong>{item.title}</strong>
-              <br />
-              {item.caption}
-              {item.attribution && (
-                <>
-                  <br />
-                  <span className="tiny muted">{item.attribution}</span>
-                </>
-              )}
-            </figcaption>
+            <GalleryFigureText
+              title={item.title}
+              caption={item.caption}
+              attribution={item.attribution}
+            />
           </figure>
         ))}
       </div>
@@ -197,7 +192,7 @@ export default async function GalleryPage({
         </p>
       ) : copy.galleryCredit ? (
         <p className="tiny muted" style={{ marginTop: "1.5rem" }}>
-          {copy.galleryCredit}
+          <PhotoCredit text={copy.galleryCredit} />
         </p>
       ) : null}
     </div>

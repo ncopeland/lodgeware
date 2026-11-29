@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PhotoCredit } from "@/components/GalleryCredit";
 import { getLodge, loadTenantFile, getModules, isHomeOfficersListVisible } from "@/lib/tenant";
 import {
   getPublicCopy,
@@ -135,7 +136,7 @@ export default async function HomePage() {
             decoding="async"
           />
           <figcaption>
-            {heroCaption}
+            <PhotoCredit text={heroCaption} />
             {copy.heroCaptionSuffix ? ` ${copy.heroCaptionSuffix}` : ""}{" "}
             <Link href="/gallery">See gallery</Link>
           </figcaption>
@@ -161,7 +162,7 @@ export default async function HomePage() {
               />
             </a>
             <figcaption>
-              {archive.caption}{" "}
+              <PhotoCredit text={archive.caption} />{" "}
               <Link href="/history">Lodge history →</Link>
             </figcaption>
           </figure>

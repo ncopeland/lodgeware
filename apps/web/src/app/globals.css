@@ -152,7 +152,8 @@ a:hover { color: var(--accent); }
   padding: 0.65rem;
   border-radius: 0.85rem;
 }
-.archive-sheet a { display: block; line-height: 0; }
+/* The photo link only. A credit or "Lodge history" link inside the caption stays inline. */
+.archive-sheet > a { display: block; line-height: 0; }
 .archive-sheet img {
   width: 100%;
   height: auto;

@@ -24,6 +24,11 @@ import {
   TITLE_MAX,
   EVENT_TEXT_MAX,
 } from "@/lib/content-sanitize";
+import {
+  galleryCaptionForDisplay,
+  renderCreditHtml,
+  renderLinkedAttributionHtml,
+} from "@/lib/gallery-credit";
 import { fieldDiff } from "@/lib/text-diff";
 import { getLodge, getModules, loadTenantFile } from "@/lib/tenant";
 import {
@@ -229,6 +234,13 @@ export async function proposeGalleryCaption(
   fields: { title?: string; caption?: string | null; attribution?: string | null },
 ): Promise<SisecProposal> {
   const preview = await previewGalleryUpdate(ctx.lodgeId, id, fields);
+  const shownCaption =
+    galleryCaptionForDisplay(preview.after.caption, preview.after.attribution) ??
+    "";
+  const attributionHtml = preview.after.attribution
+    ? (renderLinkedAttributionHtml(preview.after.attribution) ??
+      escapeForPreview(preview.after.attribution))
+    : "";
   return stagePending(ctx, {
     kind: "gallery",
     action: "update_gallery",
@@ -236,10 +248,11 @@ export async function proposeGalleryCaption(
     summary: `Update gallery caption: ${preview.after.title}`,
     before: preview.before,
     after: preview.after,
-    previewHtml: `<p><strong>${escapeForPreview(preview.after.title)}</strong></p><p>${escapeForPreview(preview.after.caption || "")}</p>${
-      preview.after.attribution
-        ? `<p class="muted">${escapeForPreview(preview.after.attribution)}</p>`
-        : ""
+    previewHtml: `<p><strong>${escapeForPreview(preview.after.title)}</strong></p><p>${
+      renderCreditHtml(shownCaption, { markdownOnly: true }) ??
+      escapeForPreview(shownCaption)
+    }</p>${
+      attributionHtml ? `<p class="muted">${attributionHtml}</p>` : ""
     }`,
   });
 }

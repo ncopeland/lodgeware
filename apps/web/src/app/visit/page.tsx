@@ -1,3 +1,4 @@
+import { PhotoCredit } from "@/components/GalleryCredit";
 import { getLodge } from "@/lib/tenant";
 import { getPublicCopy } from "@/lib/public-copy";
 import { ContactForm } from "@/components/ContactForm";
@@ -43,7 +44,7 @@ export default async function VisitPage() {
                   className="muted"
                   style={{ fontSize: "0.85rem", marginTop: "0.4rem" }}
                 >
-                  {copy.visitLocationCredit}
+                  <PhotoCredit text={copy.visitLocationCredit} />
                 </figcaption>
               ) : null}
             </figure>
