@@ -28,10 +28,13 @@ export default async function SisecPage() {
       <h1>{SISEC_HEADER}</h1>
       <p className="muted">
         An officer-only assistant for {lodge.name} No. {lodge.number}&apos;s
-        public website. It can propose pages, home and visit text, custom pages,
-        gallery captions, and public event text. When Lemur Ledger is on, it can
-        preview a QIF, CSV, or OFX import. Every change is a preview with a diff.
-        Nothing is published until you confirm. Cancel discards the draft.
+        public website. It can propose pages, home and visit text, the public
+        header line and footer line, custom pages, gallery captions, and public
+        event text. A header or footer change is not published until the
+        Worshipful Master, Secretary, or an admin confirms it. When Lemur Ledger
+        is on, it can preview a QIF, CSV, or OFX import. Every change is a
+        preview with a diff. Nothing is published until you confirm. Cancel
+        discards the draft.
       </p>
       {available ? (
         <>

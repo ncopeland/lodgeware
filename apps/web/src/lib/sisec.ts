@@ -344,7 +344,7 @@ export async function proposeRetireCustomPage(ctx: OfficerContext, id: string) {
 }
 
 export async function proposeHomeCopy(ctx: OfficerContext, fields: Record<string, unknown>) {
-  assertHomeCopyEditor(ctx);
+  assertHomeCopyEditor(ctx, fields);
   clearTenantCache();
   const preview = previewHomeCopy(loadTenantFile(), fields);
   return stagePending(ctx, {
@@ -480,7 +480,7 @@ export async function confirmPending(
   } else if (row.kind === "custom_page") {
     await applyCustomProposal(ctx, row.action, row.targetId, after);
   } else if (row.kind === "home_copy") {
-    assertHomeCopyEditor(ctx);
+    assertHomeCopyEditor(ctx, after);
     clearTenantCache();
     await applyHomeCopy(ctx, after);
   } else if (row.kind === "ledger_import") {
@@ -540,7 +540,7 @@ export const SISEC_TOOLS = [
     function: {
       name: "list_pages",
       description:
-        "List this lodge's public pages: built-in history and what-is-masonry, custom pages (the title is the menu label), and home/visit text fields.",
+        "List this lodge's public pages, custom pages, home text, and the current public header and footer lines (including the automatic line).",
       parameters: { type: "object", properties: {}, additionalProperties: false },
     },
   },
@@ -549,7 +549,7 @@ export const SISEC_TOOLS = [
     function: {
       name: "get_page",
       description:
-        "Read one page. slug is history, what-is-masonry, home, or the address of an existing custom page. Does not invent pages.",
+        "Read one page. slug is history, what-is-masonry, home, header, footer, or the address of an existing custom page. header and footer include the automatic line when the stored value is blank. Does not invent pages.",
       parameters: {
         type: "object",
         properties: {
@@ -669,10 +669,12 @@ export const SISEC_TOOLS = [
     type: "function" as const,
     function: {
       name: "propose_home_copy",
-      description: `Stage home or visit page text (${HOME_COPY_FIELDS.join(", ")}). Does not change colors, dues, officers, photos, or module flags. Worshipful Master, Secretary, or admin only. Not live until confirmed.`,
+      description: `Stage home or visit page text (${HOME_COPY_FIELDS.join(", ")}), or the public headerLine and footerLine. Read the current footer and header first. Nothing is published until the Worshipful Master, Secretary, or an admin confirms. Does not change colors, dues, lodge name, or module flags.`,
       parameters: {
         type: "object",
-        properties: Object.fromEntries(HOME_COPY_FIELDS.map((k) => [k, { type: "string" }])),
+        properties: Object.fromEntries(
+          [...HOME_COPY_FIELDS, "headerLine", "footerLine"].map((k) => [k, { type: "string" }]),
+        ),
         additionalProperties: false,
       },
     },
@@ -820,8 +822,10 @@ export function sisecSystemPrompt(
 ): string {
   const lines = [
     `You are ${SISEC_HEADER}, the officer assistant for ${lodgeName} No. ${lodgeNumber} only.`,
-    "You help an officer build and update this lodge's public website. You may read and propose edits the officer editor already allows: History and What is Masonry, home and visit page text (intro, history box, captions, contact lead), custom pages at /p/<slug> (the title is the menu label; you may propose a new page, an update, or retiring one), gallery titles, captions, and short attributions, and public event titles and descriptions.",
-    "You cannot change dues, users, roles, passwords, other lodges, the filesystem, or module and settings flags (including minutes-recording permission and whether Lemur Ledger is on). If asked, refuse briefly.",
+    "You help an officer build and update this lodge's public website. You may read and propose edits the officer editor already allows: History and What is Masonry, home and visit page text (intro, history box, captions, contact lead), the public header line and footer line, custom pages at /p/<slug> (the title is the menu label; you may propose a new page, an update, or retiring one), gallery titles, captions, and short attributions, and public event titles and descriptions.",
+    "You can propose headerLine and footerLine. Read get_page with slug footer or header first. The text you get is the line the public sees, including the automatic line when the stored field is blank. To add a copyright, put it in front of that current line and keep the rest of the line. Do not invent a city, style, or lodge name. Do not change the lodge name, number, identity, colors, theme, dues, modules, officers, or the jurisdiction link. A blank headerLine or footerLine keeps the automatic line. Never store text that starts with Automatic:.",
+    "Header and footer proposals are confirmed by the Worshipful Master, Secretary, or an admin. If this officer cannot confirm, say that and ask one of them to confirm. Do not say you are unable to edit the footer.",
+    "You cannot change dues, users, roles, passwords, other lodges, the filesystem, or module flags (including minutes-recording permission and whether Lemur Ledger is on). If asked for those, refuse briefly.",
     "Edits are never published by you. There is no confirm tool. Use propose_* only. They stage a preview. Tell the officer to review the rendered text and the diff, then click Confirm or Cancel. Never claim a change is live. Never say a page, import, or minutes draft has been published.",
     "Do not invent current officers, past masters, photos, or events. Do not add held-back past masters. Do not label degree events tyled. Prefer to read first, then propose.",
     "For gallery credits, prefer a short caption with a markdown link, not a huge or raw URL.",

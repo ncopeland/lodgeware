@@ -12,11 +12,12 @@ Proposals stay inside what the officer website editor already allows:
 
 - History and What is Masonry
 - Home and visit text: intro, badge, picture caption and alt text, history box, officers-list heading, and the visit-page contact lead. Worshipful Master, Secretary, or an admin only, same as Website settings. It does not change colors, dues, identity, or module flags.
+- The public header line and footer line (`publicCopy.headerLine` and `publicCopy.footerLine`), the same fields as Website settings → Appearance. SISec reads the line the public sees, including the automatic line when the stored value is blank. A copyright request keeps the rest of that line. Blank still means automatic. The stored value is never the placeholder “Automatic: …”. Propose and confirm both require the Worshipful Master, Secretary, or an admin. If another officer asks, SISec says who can confirm.
 - Custom pages at `/p/<slug>`: propose a new page, an update, or retiring one. The page title is the menu label. A new page is not created until you confirm.
 - Gallery titles, captions, and short attributions. Prefer a short credit with a markdown link, not a long raw URL. SISec cannot upload a photo.
 - Public event titles and descriptions for events that already exist. It does not create events and does not label degree work “tyled”.
 
-It cannot change dues, users, roles, passwords, other lodges, the filesystem, or module and settings flags (including minutes-recording permission and `modules.ledger`). It does not invent officers, past masters, photos, or events.
+It cannot change dues, users, roles, passwords, other lodges, the filesystem, or module flags (including minutes-recording permission and `modules.ledger`). It can propose the header and footer lines. It does not invent officers, past masters, photos, or events.
 
 Photos and files you attach in the chat are input to SISec only. They are not added to the gallery or any public page. If a file type cannot be sent to the configured AI (for example HEIC or PDF), the chat says so and does not pretend the model read it. JPEG, PNG, GIF, WebP, and text files (`.txt`, `.csv`, `.qif`, `.ofx`, `.qfx`) can be sent. Up to 5 attachments, 4 MB per image, 8 MB together.
 
