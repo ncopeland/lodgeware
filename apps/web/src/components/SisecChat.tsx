@@ -55,12 +55,27 @@ function ProposalCard({
   onResolved,
 }: {
   proposal: SisecProposal;
-  onResolved: (id: string, status: string) => void;
+  onResolved: (id: string, next: SisecProposal) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const pending = proposal.status === "pending";
   const ledger = proposal.kind === "ledger_import";
+  const helpdesk = proposal.kind === "helpdesk_ticket";
+  const ticketNumber =
+    helpdesk && proposal.after.ticketNumber != null && String(proposal.after.ticketNumber).trim()
+      ? String(proposal.after.ticketNumber).trim()
+      : "";
+  const ticketState =
+    helpdesk && typeof proposal.after.state === "string" && proposal.after.state.trim()
+      ? proposal.after.state.trim()
+      : "";
+  const originNote =
+    proposal.after.origin === "officer"
+      ? "Filed as your helpdesk user."
+      : proposal.after.origin === "lodgeware"
+        ? "Filed as LodgeWare/SISec because no helpdesk user matched your sign-in email."
+        : "";
 
   async function act(path: "confirm" | "cancel") {
     setBusy(true);
@@ -69,7 +84,11 @@ function ProposalCard({
       const res = await fetch(`/api/portal/sisec/pending/${proposal.id}/${path}`, { method: "POST" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Request failed");
-      onResolved(proposal.id, path === "confirm" ? "confirmed" : "cancelled");
+      const next =
+        data.proposal && data.proposal.id === proposal.id
+          ? (data.proposal as SisecProposal)
+          : { ...proposal, status: path === "confirm" ? "confirmed" : "cancelled" };
+      onResolved(proposal.id, next);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed");
     } finally {
@@ -79,7 +98,7 @@ function ProposalCard({
 
   return (
     <article className="card sisec-proposal" style={{ marginTop: "0.75rem" }}>
-      <p className="badge">Preview — not applied</p>
+      <p className="badge">{helpdesk ? "Preview — not filed" : "Preview — not applied"}</p>
       <h3 style={{ margin: "0.35rem 0" }}>{proposal.summary}</h3>
       <p className="tiny muted">
         {proposal.kind} · expires {new Date(proposal.expiresAt).toLocaleString()}
@@ -95,7 +114,7 @@ function ProposalCard({
       {pending ? (
         <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", marginTop: "0.75rem" }}>
           <button type="button" disabled={busy} onClick={() => act("confirm")}>
-            {ledger ? "Confirm and post" : "Confirm and publish"}
+            {helpdesk ? "Confirm and file" : ledger ? "Confirm and post" : "Confirm and publish"}
           </button>
           <button type="button" className="danger" disabled={busy} onClick={() => act("cancel")}>
             Cancel
@@ -104,10 +123,14 @@ function ProposalCard({
       ) : (
         <p className="tiny muted" style={{ marginTop: "0.75rem" }}>
           {proposal.status === "confirmed"
-            ? ledger
-              ? "Posted to Lemur Ledger after your confirmation."
-              : "Published after your confirmation."
-            : "Discarded. Nothing live was changed."}
+            ? helpdesk
+              ? `Filed with the helpdesk after your confirmation.${ticketNumber ? ` Ticket ${ticketNumber}.` : ""}${ticketState ? ` Status: ${ticketState}.` : ""}${originNote ? ` ${originNote}` : ""}`
+              : ledger
+                ? "Posted to Lemur Ledger after your confirmation."
+                : "Published after your confirmation."
+            : helpdesk
+              ? "Discarded. No helpdesk ticket was filed."
+              : "Discarded. Nothing live was changed."}
         </p>
       )}
       {error ? <p className="flash">{error}</p> : null}
@@ -425,17 +448,19 @@ export function SisecChat({
 
   return (
     <>
-      {open.length > 0 ? (
+      {pending.length > 0 ? (
         <section style={{ marginBottom: "1.25rem" }}>
-          <h2>Waiting for your confirmation</h2>
-          <p className="muted tiny">Nothing below is applied until you click Confirm.</p>
-          {open.map((p) => (
+          {open.length > 0 ? (
+            <>
+              <h2>Waiting for your confirmation</h2>
+              <p className="muted tiny">Nothing below is applied until you click Confirm.</p>
+            </>
+          ) : null}
+          {pending.map((p) => (
             <ProposalCard
               key={p.id}
               proposal={p}
-              onResolved={(id, status) =>
-                setPending((prev) => prev.map((x) => (x.id === id ? { ...x, status } : x)))
-              }
+              onResolved={(id, next) => setPending((prev) => prev.map((x) => (x.id === id ? next : x)))}
             />
           ))}
         </section>
@@ -445,8 +470,10 @@ export function SisecChat({
         {messages.length === 0 ? (
           <p className="muted">
             Ask {lodgeName}&apos;s secretary to draft a page, a gallery caption, or public event
-            wording. The microphone types into this box. It does not record a meeting. You will
-            always see a preview and must confirm before anything is published.
+            wording, or, if you are the Worshipful Master, Secretary, or an admin, a helpdesk
+            ticket about this lodge&apos;s website. The microphone types into this box. It does
+            not record a meeting. You will always see a preview and must confirm before anything
+            is published or filed.
           </p>
         ) : (
           messages.map((m, i) => (

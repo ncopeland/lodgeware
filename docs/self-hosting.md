@@ -125,6 +125,19 @@ Turn `modules.ai_assistant` on in `tenant.json` **and** set your own key. If the
 
 **Cost:** These providers charge for tokens used. Light officer use (drafting a page or caption now and then) is typically a few dollars a month or less; a busy month of long sessions costs more. LodgeWare does not mark up or resell this. There is no bundled or Ilion-hosted model.
 
+### Optional: helpdesk tickets (Zammad)
+
+The Worshipful Master, Secretary, or an admin can ask SISec to stage a ticket about the public site, the officer portal, or LodgeWare hosting. Nothing is created until that officer clicks Confirm. Leave these unset and SISec says the helpdesk is not connected.
+
+| Variable | What it does |
+| --- | --- |
+| `ZAMMAD_URL` | Your Zammad server, for example `https://helpdesk.example.com`. `ZAMMAD_BASE_URL` and `ZAMMAD_ENDPOINT` are aliases. |
+| `ZAMMAD_API_TOKEN` | A Zammad API token. Server only. `ZAMMAD_TOKEN` and `ZAMMAD_HTTP_TOKEN` are aliases. |
+| `ZAMMAD_GROUP` | Group name for the ticket. Defaults to `Users`. |
+| `ZAMMAD_ORIGIN_USER_ID` | Optional existing user id used when the officer’s email is not already a helpdesk user. LodgeWare does not create that user. |
+
+LodgeWare does not send the token to the browser, does not email anyone itself, does not create Zammad users, and does not turn on Zammad’s AI. See [sisec.md](sisec.md).
+
 ### Optional: Stripe (Pay Now and petition fees)
 
 Turn `modules.stripe` on, enable payments in `tenant.json`, **and** set lodge-owned Stripe keys. If the module is on but the keys are missing, officers see a message on the dues page and can still record cash or check payments. Visitors are not sent through a broken checkout.
@@ -337,6 +350,8 @@ If you also need the data from before the upgrade, restore the volume backup as 
 **The contact form says outgoing email is not set up.** Set `SMTP_HOST` and the related variables in `.env`, then `docker compose up -d` so the container sees them. Add `CONTACT_TO` if the tenant file has no secretary email.
 
 **SISec says there is no API key.** Add `AI_API_KEY` (or `XAI_API_KEY`) to `.env`, keep `modules.ai_assistant` on, and recreate the container (`docker compose up -d`). LodgeWare will not use a shared key.
+
+**SISec says the helpdesk is not connected.** A helpdesk ticket is only filed after Confirm, and only when `ZAMMAD_URL` and `ZAMMAD_API_TOKEN` are set in the instance environment. An empty value does not file a ticket.
 
 **Pay Now is missing or shows an unconfigured message.** Confirm `modules.stripe` and `payments.enabled` in `tenant.json`, and that `STRIPE_SECRET_KEY` is set in the environment the container actually has (`docker compose exec lodgeware sh -c 'test -n "$STRIPE_SECRET_KEY" && echo set'` — this prints `set` or nothing, never the key).
 

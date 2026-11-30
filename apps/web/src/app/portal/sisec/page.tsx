@@ -32,8 +32,10 @@ export default async function SisecPage() {
         header line and footer line, custom pages, gallery captions, and public
         event text. A header or footer change is not published until the
         Worshipful Master, Secretary, or an admin confirms it. When Lemur Ledger
-        is on, it can preview a QIF, CSV, or OFX import. Every change is a
-        preview with a diff. Nothing is published until you confirm. Cancel
+        is on, it can preview a QIF, CSV, or OFX import. The Worshipful Master,
+        Secretary, or an admin can stage a helpdesk ticket about the public site,
+        the officer portal, or LodgeWare hosting. Every change is a preview with
+        a diff. Nothing is published, posted, or filed until you confirm. Cancel
         discards the draft.
       </p>
       {available ? (

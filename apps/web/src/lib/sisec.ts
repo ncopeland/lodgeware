@@ -55,6 +55,7 @@ import {
   type StagedPosting,
 } from "@/lib/ledger";
 import { providerContent, type PreparedAttachment } from "@/lib/sisec-attachments";
+import { applyStagedHelpdeskTicket, buildHelpdeskProposal } from "@/lib/sisec-helpdesk";
 import type { ContentTargetType } from "@/lib/content-log";
 
 export const SISEC_HEADER = "Super Intelligent Secretary (SISec)";
@@ -91,11 +92,13 @@ export type PendingKind =
   | "event"
   | "custom_page"
   | "home_copy"
-  | "ledger_import";
+  | "ledger_import"
+  | "helpdesk_ticket";
 
 function logTarget(kind: PendingKind): ContentTargetType {
   if (kind === "custom_page" || kind === "home_copy") return "page";
   if (kind === "ledger_import") return "ledger";
+  if (kind === "helpdesk_ticket") return "helpdesk";
   return kind;
 }
 
@@ -407,6 +410,22 @@ export async function proposeLedgerImport(
   });
 }
 
+export async function proposeHelpdeskTicket(
+  ctx: OfficerContext,
+  input: { title: string; body: string; area: string },
+) {
+  const preview = await buildHelpdeskProposal(ctx, input);
+  return stagePending(ctx, {
+    kind: "helpdesk_ticket",
+    action: "file_helpdesk_ticket",
+    targetId: preview.targetId,
+    summary: preview.summary,
+    before: preview.before,
+    after: preview.after,
+    previewHtml: preview.previewHtml,
+  });
+}
+
 export async function listPendingForOfficer(ctx: OfficerContext) {
   const rows = await prisma.sisecPendingChange.findMany({
     where: {
@@ -436,7 +455,7 @@ export async function confirmPending(
     });
     throw new Error("This preview has expired. Ask SISec to propose it again.");
   }
-  const after = JSON.parse(row.afterJson) as Record<string, unknown>;
+  let after = JSON.parse(row.afterJson) as Record<string, unknown>;
   if (row.kind === "page") {
     await applyPageUpdate(
       ctx,
@@ -487,6 +506,8 @@ export async function confirmPending(
     await assertLedgerFor(ctx);
     const postings = JSON.parse(String(after.postingsJson || "[]")) as StagedPosting[];
     await applyStagedLedgerImport(ctx, { summary: String(after.summary || ""), postings });
+  } else if (row.kind === "helpdesk_ticket") {
+    after = await applyStagedHelpdeskTicket(ctx, row.id, after);
   } else {
     throw new Error("Unknown change type");
   }
@@ -496,10 +517,13 @@ export async function confirmPending(
   });
   await logContentChange({
     ctx,
-    action: `publish_${row.kind}`,
+    action: row.kind === "helpdesk_ticket" ? "file_helpdesk_ticket" : `publish_${row.kind}`,
     targetType: logTarget(row.kind as PendingKind),
     targetId: row.targetId,
-    summary: `SISec published: ${row.summary}`,
+    summary:
+      row.kind === "helpdesk_ticket"
+        ? `SISec filed helpdesk ticket: ${row.summary}`
+        : `SISec published: ${row.summary}`,
     before: JSON.parse(row.beforeJson),
     after,
     source: "ai_assistant",
@@ -730,6 +754,24 @@ export const SISEC_TOOLS = [
       },
     },
   },
+  {
+    type: "function" as const,
+    function: {
+      name: "propose_helpdesk_ticket",
+      description:
+        "Stage a preview of a helpdesk ticket about this lodge's public website, officer portal, or LodgeWare hosting. This does NOT create a ticket. Only the Worshipful Master, Secretary, or an admin may propose or confirm. Do not invent an email. Do not file tickets about dues, users, roles, passwords, other lodges, or module flags.",
+      parameters: {
+        type: "object",
+        properties: {
+          title: { type: "string" },
+          body: { type: "string" },
+          area: { type: "string", enum: ["public_site", "portal", "hosting"] },
+        },
+        required: ["title", "body", "area"],
+        additionalProperties: false,
+      },
+    },
+  },
 ];
 
 async function runTool(
@@ -803,6 +845,12 @@ async function runTool(
         counter_out: args.counter_out ? String(args.counter_out) : null,
         invert: Boolean(args.invert),
       });
+    case "propose_helpdesk_ticket":
+      return proposeHelpdeskTicket(ctx, {
+        title: String(args.title || ""),
+        body: String(args.body || ""),
+        area: String(args.area || ""),
+      });
     default:
       throw new Error(`Tool not allowed: ${name}`);
   }
@@ -826,7 +874,7 @@ export function sisecSystemPrompt(
     "You can propose headerLine and footerLine. Read get_page with slug footer or header first. The text you get is the line the public sees, including the automatic line when the stored field is blank. To add a copyright, put it in front of that current line and keep the rest of the line. Do not invent a city, style, or lodge name. Do not change the lodge name, number, identity, colors, theme, dues, modules, officers, or the jurisdiction link. A blank headerLine or footerLine keeps the automatic line. Never store text that starts with Automatic:.",
     "Header and footer proposals are confirmed by the Worshipful Master, Secretary, or an admin. If this officer cannot confirm, say that and ask one of them to confirm. Do not say you are unable to edit the footer.",
     "You cannot change dues, users, roles, passwords, other lodges, the filesystem, or module flags (including minutes-recording permission and whether Lemur Ledger is on). If asked for those, refuse briefly.",
-    "Edits are never published by you. There is no confirm tool. Use propose_* only. They stage a preview. Tell the officer to review the rendered text and the diff, then click Confirm or Cancel. Never claim a change is live. Never say a page, import, or minutes draft has been published.",
+    "Edits are never published by you. There is no confirm tool. Use propose_* only. They stage a preview. Tell the officer to review the rendered text and the diff, then click Confirm or Cancel. Never claim a change is live. Never say a page, import, minutes draft, or helpdesk ticket has been published or filed.",
     "Do not invent current officers, past masters, photos, or events. Do not add held-back past masters. Do not label degree events tyled. Prefer to read first, then propose.",
     "For gallery credits, prefer a short caption with a markdown link, not a huge or raw URL.",
     "Meeting minutes are not posted from chat. You cannot start a recording, turn recording permission on, or publish minutes. The message microphone is dictation into the chat, not a meeting recording.",
@@ -839,6 +887,9 @@ export function sisecSystemPrompt(
   } else {
     lines.push("Lemur Ledger is off. Do not invent balances or offer to import a statement.");
   }
+  lines.push(
+    "You may propose_helpdesk_ticket only for this lodge's public website, the officer portal, or LodgeWare hosting. It stages a preview of the title, body, lodge, and who the ticket is for. It does not create a ticket. Only the Worshipful Master, Secretary, or an admin can propose or confirm. If this officer cannot, tell them so. Do not invent an email address and do not name a different person as the customer. Never claim a ticket was filed. If the tool result says the helpdesk is not connected, say that. Do not use a ticket to change dues, users, roles, passwords, other lodges, the filesystem, or module flags.",
+  );
   return lines.join(" ");
 }
 
@@ -954,7 +1005,7 @@ export async function runSisecTurn(
   }
   if (!text) {
     text = proposals.length
-      ? "I staged a preview of the proposed change. Review the rendered text and the diff, then Confirm to publish or Cancel to discard. Nothing is live yet."
+      ? "I staged a preview. Review it, then Confirm or Cancel. Nothing is applied until you confirm."
       : "I could not complete that request.";
   }
   return { text, proposals };

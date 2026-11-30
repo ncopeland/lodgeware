@@ -19,6 +19,8 @@ Proposals stay inside what the officer website editor already allows:
 
 It cannot change dues, users, roles, passwords, other lodges, the filesystem, or module flags (including minutes-recording permission and `modules.ledger`). It can propose the header and footer lines. It does not invent officers, past masters, photos, or events.
 
+The Worshipful Master, Secretary, or an admin can ask SISec to `propose_helpdesk_ticket` about this lodge’s public site, the officer portal, or LodgeWare hosting. The preview shows the title, the body, the lodge, and who the ticket is for. Other officers are told they cannot file one from SISec. See [Helpdesk tickets](#helpdesk-tickets).
+
 Photos and files you attach in the chat are input to SISec only. They are not added to the gallery or any public page. If a file type cannot be sent to the configured AI (for example HEIC or PDF), the chat says so and does not pretend the model read it. JPEG, PNG, GIF, WebP, and text files (`.txt`, `.csv`, `.qif`, `.ofx`, `.qfx`) can be sent. Up to 5 attachments, 4 MB per image, 8 MB together.
 
 ## Preview and confirm (required)
@@ -28,7 +30,23 @@ No tool path publishes live content or posts a ledger import. `propose_*` tools 
 - `POST /api/portal/sisec/pending/:id/confirm` — same officer, same lodge, still pending and unexpired — then the editor’s sanitize/apply/log path runs
 - `POST /api/portal/sisec/pending/:id/cancel` — discards the draft
 
-There is no confirm tool in the model allowlist. SISec cannot confirm its own change. Both the proposal and the publish (or cancel) are written to `ContentChangeLog`. Unconfirmed and cancelled drafts never change the public pages. Previews expire after two hours.
+There is no confirm tool in the model allowlist. SISec cannot confirm its own change. Both the proposal and the publish (or cancel) are written to `ContentChangeLog`. Unconfirmed and cancelled drafts never change the public pages and never create a helpdesk ticket. Previews expire after two hours.
+
+## Helpdesk tickets
+
+`propose_helpdesk_ticket` only inserts a `SisecPendingChange`. Confirm is what files it, and only for the Worshipful Master, Secretary, or an admin (`canManageSiteSettings`).
+
+The server calls Zammad only when `ZAMMAD_URL` and `ZAMMAD_API_TOKEN` are set (aliases: `ZAMMAD_BASE_URL` or `ZAMMAD_ENDPOINT`, and `ZAMMAD_TOKEN` or `ZAMMAD_HTTP_TOKEN`). The token stays on the server. It is not sent to the browser and not written to the log. Tests use a fake helpdesk and a fake token. If those variables are unset, Confirm says the helpdesk is not connected and does not pretend a ticket was filed. Cancel discards the preview and does not call Zammad.
+
+Calls used:
+
+- `GET /api/v1/users/search` for the signed-in officer’s email only. One exact match becomes the ticket customer. Several matches are not picked.
+- `GET /api/v1/users/me` only when that email matches nobody, so the ticket can be filed as the connection’s own user.
+- Optional `ZAMMAD_ORIGIN_USER_ID` is an existing helpdesk user id to use instead of `users/me` in that case. LodgeWare does not create the user.
+- `POST /api/v1/tickets` creates one ticket. The article is a plain-text internal note (`type: note`, `internal: true`, sender `Customer`). The request sends `X-Zammad-Suppress-Notifications: true`. LodgeWare does not set an email To, Cc, or From, and does not send mail itself.
+- `GET /api/v1/tickets/:id` reads the status of that ticket. Other people’s tickets are not listed.
+
+The group name defaults to `Users`. Set `ZAMMAD_GROUP` if this Zammad uses another group. LodgeWare does not create groups, users, or organizations, does not change Zammad settings, does not close the ticket, and does not turn on Zammad’s AI. A ticket is labeled LodgeWare/SISec when it is not the officer’s own helpdesk user. Email addresses are not invented.
 
 ## Chat
 

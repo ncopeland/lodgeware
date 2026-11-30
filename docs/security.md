@@ -16,6 +16,7 @@ Code is built once per version into `$LODGEWARE_RELEASES/<tag>` (default `/opt/l
 - `deploy/check-secrets.sh` compares secret hashes and never prints values
 - Stripe keys, if used, are lodge-owned and named only as environment variable *names* in the tenant file
 - AI keys (`AI_API_KEY` or `XAI_API_KEY`) are optional, lodge-owned, and only used when `modules.ai_assistant` is on. There is no shared key or proxy.
+- The Zammad token (`ZAMMAD_API_TOKEN`, or `ZAMMAD_TOKEN` / `ZAMMAD_HTTP_TOKEN`) is optional and server-only. It is used when an authorized officer confirms a helpdesk ticket. It is not sent to the browser.
 - SMTP credentials, Stripe keys, Turnstile keys, and Grand View keys are likewise optional and lodge-owned. Missing keys disable that feature instead of crashing the site.
 
 ## Upgrades
