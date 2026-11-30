@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
+import { prisma } from "@/lib/db";
 import { getLodge, getModules } from "@/lib/tenant";
-import { isOfficer } from "@/lib/roles";
+import { isOfficer, roleLabel } from "@/lib/roles";
 import { PortalBottomNav } from "@/components/PortalBottomNav";
 import { ChatUnreadProvider } from "@/components/ChatUnread";
 import { PortalChatNavLink } from "@/components/PortalChatNavLink";
@@ -18,6 +19,17 @@ export default async function PortalLayout({
   }
   const lodge = await getLodge();
   const modules = getModules(lodge);
+  const account = session.user.email
+    ? await prisma.user.findUnique({
+        where: {
+          lodgeId_email: {
+            lodgeId: lodge.id,
+            email: session.user.email.toLowerCase(),
+          },
+        },
+        select: { lodgeName: true },
+      })
+    : null;
 
   return (
     <ChatUnreadProvider>
@@ -27,7 +39,13 @@ export default async function PortalLayout({
             <p className="tiny muted" style={{ marginTop: 0 }}>
               Signed in as {session.user.email}
               <br />
-              Role: {session.user.role ?? "member"}
+              Role: {roleLabel(session.user.role)}
+              {account?.lodgeName ? (
+                <>
+                  <br />
+                  Lodge: {account.lodgeName}
+                </>
+              ) : null}
             </p>
             <Link href="/portal">Dashboard</Link>
             {modules.trestleboard ? <Link href="/portal/trestleboard">Trestleboard</Link> : null}

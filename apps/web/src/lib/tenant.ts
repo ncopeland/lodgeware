@@ -106,6 +106,14 @@ export type TenantConfig = {
     public?: boolean;
     source?: string;
   };
+  /**
+   * Identity-provider group name for each portal role. Every key is optional.
+   * Legacy keys member, officer, admin, wm, sw, jw, treasurer, secretary, sd,
+   * and jd still work. Optional keys are the portal codes: PM, MM, EA, FC, WM,
+   * SW, JW, SD, JD, SS, JS, SEC, TREAS, CHAP, WEBM. member is not MM. officer
+   * is not PM. A lodge that names groups lodgeware-<slug>-<role> can add
+   * the same kind of entry for pm. LodgeWare does not create the groups.
+   */
   authentikGroups: Record<string, string>;
   /** Public wording so a lodge can match its current site verbatim. */
   publicCopy?: import("@/lib/public-copy").PublicCopy;

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getLodge } from "@/lib/tenant";
+import { canWriteMinutes } from "@/lib/roles";
 
 export default async function PortalHome() {
   const session = await getSession();
@@ -81,9 +82,7 @@ export default async function PortalHome() {
         ) : (
           <p className="muted">
             No minutes uploaded yet
-            {session?.user?.role === "secretary" ||
-            session?.user?.role === "wm" ||
-            session?.user?.role === "admin"
+            {canWriteMinutes(session?.user?.role)
               ? " — you can upload from Minutes."
               : "."}
           </p>

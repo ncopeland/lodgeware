@@ -17,7 +17,13 @@ import {
   canAccessOfficerChat,
   canWriteMinutes,
   canManageDocuments,
+  canModerateAsWmOrAdmin,
+  identityChangeAllowed,
+  identityToStore,
   isOfficer,
+  normalizeLodgeName,
+  normalizeRole,
+  TASK_ASSIGNEE_ROLES,
 } from "@/lib/roles";
 import { getIntegrations } from "@/lib/tenant";
 import { canLocallyEdit } from "@/lib/source-of-truth";
@@ -85,8 +91,7 @@ export async function updateAnnouncement(formData: FormData) {
   if (!post) throw new Error("Not found");
 
   const isAuthor = post.authorId === author.id;
-  const isAdmin = author.role === "admin" || author.role === "wm";
-  if (!isAuthor && !isAdmin) throw new Error("Forbidden");
+  if (!isAuthor && !canModerateAsWmOrAdmin(author.role)) throw new Error("Forbidden");
 
   await prisma.announcement.update({
     where: { id },
@@ -121,8 +126,7 @@ export async function deleteAnnouncement(formData: FormData) {
   if (!post) throw new Error("Not found");
 
   const isAuthor = post.authorId === me.id;
-  const isAdmin = me.role === "admin" || me.role === "wm";
-  if (!isAuthor && !isAdmin) throw new Error("Forbidden");
+  if (!isAuthor && !canModerateAsWmOrAdmin(me.role)) throw new Error("Forbidden");
 
   await prisma.announcement.delete({ where: { id } });
   revalidatePath("/portal/trestleboard");
@@ -295,6 +299,8 @@ export async function upsertRosterMember(formData: FormData) {
   const phone = String(formData.get("phone") || "").trim() || null;
   const notes = String(formData.get("notes") || "").trim() || null;
   const status = String(formData.get("status") || "").trim() || null;
+  const roleRaw = String(formData.get("role") || "").trim();
+  const lodgeField = formData.get("lodgeName");
   if (!name) throw new Error("Name required");
   const normalizedEmail = email?.toLowerCase() || null;
   await prisma.rosterMember.create({
@@ -315,8 +321,100 @@ export async function upsertRosterMember(formData: FormData) {
       email: normalizedEmail,
       name,
     });
+    await applyExplicitIdentity({
+      lodgeId: lodge.id,
+      email: normalizedEmail,
+      editorRole: session.user.role,
+      roleRaw,
+      lodgeField,
+    });
   }
   revalidatePath("/portal/roster");
+}
+
+/** Set role and lodge on an existing roster login. Empty role leaves the seat/default login. */
+async function applyExplicitIdentity(opts: {
+  lodgeId: string;
+  email: string;
+  editorRole?: string | null;
+  roleRaw: string;
+  lodgeField: FormDataEntryValue | null;
+}) {
+  const lodgeTouched = typeof opts.lodgeField === "string" && opts.lodgeField.trim() !== "";
+  if (!opts.roleRaw && !lodgeTouched) return;
+  const existing = await prisma.user.findUnique({
+    where: { lodgeId_email: { lodgeId: opts.lodgeId, email: opts.email } },
+  });
+  if (!existing) return;
+  const data: { role?: string; lodgeName?: string | null } = {};
+  if (opts.roleRaw) {
+    const stored = identityToStore({ role: opts.roleRaw, lodgeName: null });
+    if (
+      !identityChangeAllowed({
+        editorRole: opts.editorRole,
+        existingRole: existing.role,
+        nextRole: stored.role,
+      })
+    ) {
+      throw new Error("Only an admin can assign the admin or webmaster login.");
+    }
+    data.role = stored.role;
+  }
+  if (lodgeTouched) {
+    data.lodgeName = normalizeLodgeName(String(opts.lodgeField));
+  }
+  await prisma.user.update({ where: { id: existing.id }, data });
+}
+
+export async function savePortalIdentity(formData: FormData) {
+  const session = await requireUser();
+  if (!canManageRoster(session.user.role)) throw new Error("Forbidden");
+  const lodge = await getLodge();
+  const email = String(formData.get("email") || "").trim().toLowerCase();
+  const name = String(formData.get("name") || "").trim();
+  const roleRaw = String(formData.get("role") || "").trim();
+  if (!email) throw new Error("Email required");
+  const brothers = await prisma.rosterMember.findMany({
+    where: { lodgeId: lodge.id, NOT: { email: null } },
+    select: { email: true, name: true },
+  });
+  const roster = brothers.find((row) => row.email?.trim().toLowerCase() === email);
+  if (!roster) throw new Error("No roster brother with that email");
+  const stored = identityToStore({
+    role: roleRaw,
+    lodgeName: String(formData.get("lodgeName") || ""),
+  });
+  const existing = await prisma.user.findUnique({
+    where: { lodgeId_email: { lodgeId: lodge.id, email } },
+  });
+  if (
+    !identityChangeAllowed({
+      editorRole: session.user.role,
+      existingRole: existing?.role,
+      nextRole: stored.role,
+    })
+  ) {
+    throw new Error("Only an admin can assign the admin or webmaster login.");
+  }
+  if (!existing) {
+    await prisma.user.create({
+      data: {
+        lodgeId: lodge.id,
+        email,
+        name: name || roster.name || email.split("@")[0],
+        role: stored.role,
+        lodgeName: stored.lodgeName,
+        active: true,
+      },
+    });
+  } else {
+    await prisma.user.update({
+      where: { id: existing.id },
+      data: { role: stored.role, lodgeName: stored.lodgeName },
+    });
+  }
+  revalidatePath("/portal/roster");
+  revalidatePath("/portal");
 }
 
 export async function sendRosterPasswordReset(formData: FormData) {
@@ -564,7 +662,17 @@ export async function createLodgeTask(formData: FormData) {
   const title = String(formData.get("title") || "").trim();
   const body = String(formData.get("body") || "").trim() || null;
   const category = String(formData.get("category") || "").trim() || null;
-  const assigneeRole = String(formData.get("assigneeRole") || "").trim() || null;
+  let assigneeRole = String(formData.get("assigneeRole") || "").trim() || null;
+  if (assigneeRole) {
+    const code = normalizeRole(assigneeRole);
+    if (code === "officer") {
+      assigneeRole = "officer";
+    } else if (code && (TASK_ASSIGNEE_ROLES as readonly string[]).includes(code)) {
+      assigneeRole = code;
+    } else {
+      throw new Error("Unknown office");
+    }
+  }
   const assigneeId = String(formData.get("assigneeId") || "").trim() || null;
   const dueRaw = String(formData.get("dueAt") || "").trim();
   if (!title) throw new Error("Title required");

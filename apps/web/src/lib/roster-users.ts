@@ -1,17 +1,11 @@
 import { prisma } from "@/lib/db";
-import type { LodgeRole } from "@/lib/roles";
+import {
+  nextRosterRole,
+  roleForOfficeCode,
+  type LodgeRole,
+} from "@/lib/roles";
 
-const OFFICE_TO_ROLE: Record<string, LodgeRole> = {
-  WM: "wm",
-  SW: "sw",
-  JW: "jw",
-  T: "treasurer",
-  S: "secretary",
-  SD: "sd",
-  JD: "jd",
-};
-
-/** Map roster / officer email to a portal role (member default). */
+/** Map a current officer seat to a portal role. No seat → member. */
 export async function roleForLodgeEmail(
   lodgeId: string,
   email: string,
@@ -23,8 +17,9 @@ export async function roleForLodgeEmail(
   const seat = seats.find(
     (s) => s.holderEmail?.trim().toLowerCase() === needle,
   );
-  if (seat?.office && OFFICE_TO_ROLE[seat.office]) {
-    return OFFICE_TO_ROLE[seat.office];
+  if (seat?.office) {
+    const role = roleForOfficeCode(seat.office);
+    if (role) return role;
   }
   return "member";
 }
@@ -36,34 +31,27 @@ export async function ensureRosterUser(opts: {
   name?: string | null;
 }): Promise<{ id: string; email: string; role: string }> {
   const email = opts.email.trim().toLowerCase();
-  const role = await roleForLodgeEmail(opts.lodgeId, email);
-  const user = await prisma.user.upsert({
+  const seatRole = await roleForLodgeEmail(opts.lodgeId, email);
+  const existing = await prisma.user.findUnique({
+    where: { lodgeId_email: { lodgeId: opts.lodgeId, email } },
+  });
+  // No current chair must not demote PM, admin, or any other existing login to member.
+  // lodgeName is left alone.
+  const role = nextRosterRole(existing?.role, seatRole);
+  const name = opts.name?.trim() || undefined;
+  return prisma.user.upsert({
     where: { lodgeId_email: { lodgeId: opts.lodgeId, email } },
     create: {
       lodgeId: opts.lodgeId,
       email,
-      name: opts.name?.trim() || email.split("@")[0],
+      name: name || email.split("@")[0],
       role,
       active: true,
     },
     update: {
-      name: opts.name?.trim() || undefined,
-      // Don't demote admins; otherwise refresh role from officer seats
-      ...(role !== "member"
-        ? { role }
-        : {}),
+      name,
+      role,
       active: true,
     },
   });
-  // If they were already admin, keep admin
-  if (user.role === "admin") {
-    return user;
-  }
-  if (role !== "member" && user.role !== role) {
-    return prisma.user.update({
-      where: { id: user.id },
-      data: { role },
-    });
-  }
-  return user;
 }

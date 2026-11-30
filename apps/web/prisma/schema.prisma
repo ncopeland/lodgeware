@@ -95,7 +95,13 @@ model User {
   authentikSub String?
   /// scrypt salt:hash — set via password reset; null = SSO / bootstrap only
   passwordHash String?
-  role         String   @default("member") // member | officer | admin | wm|sw|jw|treasurer|secretary|sd|jd
+  /// Login role. Portal codes: PM MM EA FC WM SW JW SD JD SS JS SEC TREAS CHAP WEBM.
+  /// Legacy member, officer, admin, and lowercase chair aliases still sign in.
+  /// This is the only rank/role. Lodge affiliation is lodgeName, not a compound code.
+  role         String   @default("member")
+  /// Short lodge name or affiliation (this lodge, Visitor, or another lodge). Empty allowed.
+  /// Not a permission. Not combined with role. The `lodge` relation is the account's lodge record.
+  lodgeName    String?
   active       Boolean  @default(true)
   lastLoginAt  DateTime?
   createdAt    DateTime @default(now())
