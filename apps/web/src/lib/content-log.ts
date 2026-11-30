@@ -15,7 +15,8 @@ export type ContentTargetType =
   | "pipeline"
   | "chat"
   | "dues"
-  | "ledger";
+  | "ledger"
+  | "helpdesk";
 
 export async function logContentChange(opts: {
   ctx: OfficerContext;
