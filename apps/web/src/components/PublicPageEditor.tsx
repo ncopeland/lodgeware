@@ -18,6 +18,8 @@ export function PublicPageEditor({
   publicHref,
   lastUpdated,
   action,
+  onDraftChange,
+  onSaved,
 }: {
   slug: string;
   label: string;
@@ -26,6 +28,9 @@ export function PublicPageEditor({
   publicHref: string;
   lastUpdated?: string;
   action: (formData: FormData) => Promise<void>;
+  /** Fires as the officer types so a surrounding preview can update. Does not save. */
+  onDraftChange?: (draft: { title: string; body: string }) => void;
+  onSaved?: (draft: { title: string; body: string }) => void;
 }) {
   const key = pageDraftKey(slug);
   const [title, setTitle] = useState(defaultTitle);
@@ -46,6 +51,11 @@ export function PublicPageEditor({
     }
     setReady(true);
   }, [key, defaultTitle, defaultBody]);
+
+  useEffect(() => {
+    if (!ready) return;
+    onDraftChange?.({ title, body });
+  }, [ready, title, body, onDraftChange]);
 
   useEffect(() => {
     if (!ready) return;
@@ -78,6 +88,7 @@ export function PublicPageEditor({
         window.localStorage.removeItem(key);
         setRestored(false);
         setSaved(true);
+        onSaved?.({ title, body });
       } catch (e) {
         setError(
           e instanceof Error && e.message

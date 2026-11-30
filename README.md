@@ -23,7 +23,7 @@ Any lodge may run it on its own, at no cost. Optional paid hosting and support i
 - Minutes archive and bylaws (versioned documents)
 - Dues ledger, including voids, refunds, corrections, and Grand Lodge remittance tracking
 - Candidate / degree pipeline and lodge tasks
-- Officer website editor, including custom public pages in the top menu
+- Officer website editor, including custom public pages in the top menu. A first point-and-click preview edits home copy, History, What is Masonry, and custom pages in place; gallery, events, and the other settings stay on the form editor
 
 **Optional, bring-your-own-key**
 

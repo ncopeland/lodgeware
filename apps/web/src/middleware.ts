@@ -8,12 +8,21 @@ import {
   loginRedirectLocation,
   requestPublicOrigin,
 } from "@/lib/members-auth-gate";
+import { BUILDER_ROBOTS, isSiteBuilderPath } from "@/lib/site-builder";
 
 function withSecurityHeaders(res: NextResponse) {
   for (const h of SECURITY_HEADERS) {
     res.headers.set(h.key, h.value);
   }
   return res;
+}
+
+function finish(pathname: string, res: NextResponse) {
+  if (isSiteBuilderPath(pathname)) {
+    res.headers.set("X-Robots-Tag", BUILDER_ROBOTS);
+    res.headers.set("Cache-Control", "private, no-store");
+  }
+  return withSecurityHeaders(res);
 }
 
 async function hasSessionJwt(req: NextRequest): Promise<boolean> {
@@ -41,7 +50,8 @@ export async function middleware(req: NextRequest) {
     }
     const limit = rateLimitLogin(clientIpFrom(req.headers), email);
     if (!limit.ok) {
-      return withSecurityHeaders(
+      return finish(
+        pathname,
         NextResponse.json(
           { error: "Too many sign-in attempts. Try again later." },
           {
@@ -56,9 +66,7 @@ export async function middleware(req: NextRequest) {
   if (isMembersPagePath(pathname) || isMembersApiPath(pathname)) {
     if (!(await hasSessionJwt(req))) {
       if (isMembersApiPath(pathname)) {
-        return withSecurityHeaders(
-          NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
-        );
+        return finish(pathname, NextResponse.json({ error: "Unauthorized" }, { status: 401 }));
       }
       // Next.js middleware requires an absolute Location. Build it from the
       // configured public site URL (NEXTAUTH_URL), not the internal listen
@@ -72,11 +80,11 @@ export async function middleware(req: NextRequest) {
         requestOrigin: req.nextUrl.origin,
       });
       const location = loginRedirectLocation(pathname, req.nextUrl.searchParams, origin);
-      return withSecurityHeaders(NextResponse.redirect(location));
+      return finish(pathname, NextResponse.redirect(location));
     }
   }
 
-  return withSecurityHeaders(NextResponse.next());
+  return finish(pathname, NextResponse.next());
 }
 
 export const config = {

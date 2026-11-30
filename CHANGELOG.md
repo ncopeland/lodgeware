@@ -2,6 +2,10 @@
 
 LodgeWare versions follow [semver](https://semver.org). Each production host can run one versioned codebase; per-lodge state (tenant file, `.env`, database, uploads) lives in a data directory and is not replaced by an upgrade.
 
+## Unreleased
+
+- Officers can open a point-and-click preview from Website and edit home copy, History, What is Masonry, and custom pages in place. The preview updates as they type and stays officer-only (not indexed). Nothing goes live until Save, which uses the same permission checks, sanitizing, atomic tenant write, change log, and revalidation as the form editor. Gallery, events, and the other settings stay on their current editors. This is the first slice of on-page editing, not a finished visual CMS.
+
 ## v0.8.2 — 2026-11-28
 
 - Security: unauthenticated requests to the members portal, `/setup`, `/admin`, `/api/portal`, and `/api/push` are rejected in middleware before any protected page or API handler runs. Signed-out visitors are redirected to sign in; members APIs return 401. The gate covers plain requests, RSC (`RSC: 1`), and prefetch (`?_rsc=`), so a 307 no longer includes portal page content in the body. Layouts and pages keep their session checks.

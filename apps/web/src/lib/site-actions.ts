@@ -19,6 +19,7 @@ function revalidateSite() {
   revalidatePath("/gallery");
   revalidatePath("/calendar");
   revalidatePath("/portal/site");
+  revalidatePath("/portal/site/builder");
   revalidatePath("/portal/calendar");
   revalidatePath("/");
 }
