@@ -2,13 +2,17 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SisecProposal } from "@/lib/sisec";
-
-type Msg = {
-  role: "user" | "assistant";
-  content: string;
-  proposals?: SisecProposal[];
-  attachmentNames?: string[];
-};
+import {
+  isSisecThreadId,
+  safeThumb,
+  sisecActiveKey,
+  sisecDraftKey,
+  sisecThreadCookieHeader,
+  visibleOutcomeLine,
+  type SisecStoredAttachment,
+  type SisecThreadSummary,
+  type SisecTranscriptMessage,
+} from "@/lib/sisec-transcript";
 
 type Chip = {
   id: string;
@@ -17,8 +21,58 @@ type Chip = {
   size: number;
   file: File;
   previewUrl?: string;
+  thumb?: string;
   error?: string;
 };
+
+function normalizeMessage(raw: unknown, fallbackId: string): SisecTranscriptMessage | null {
+  if (!raw || typeof raw !== "object") return null;
+  const row = raw as Partial<SisecTranscriptMessage>;
+  if (row.role !== "user" && row.role !== "assistant") return null;
+  const attachments: SisecStoredAttachment[] = [];
+  if (Array.isArray(row.attachments)) {
+    for (const item of row.attachments) {
+      if (!item || typeof item.name !== "string" || !item.name) continue;
+      attachments.push({
+        name: item.name,
+        kind: item.kind === "image" ? "image" : "file",
+        thumb: typeof item.thumb === "string" ? item.thumb : undefined,
+      });
+    }
+  }
+  const outcomes = Array.isArray(row.outcomes)
+    ? row.outcomes.filter((item) => item && typeof item.id === "string")
+    : [];
+  return {
+    id: typeof row.id === "string" ? row.id : fallbackId,
+    role: row.role,
+    content: typeof row.content === "string" ? row.content : "",
+    attachments,
+    outcomes,
+    createdAt: typeof row.createdAt === "string" ? row.createdAt : new Date().toISOString(),
+  };
+}
+
+function messagesFromPayload(raw: unknown): SisecTranscriptMessage[] {
+  if (!Array.isArray(raw)) return [];
+  const out: SisecTranscriptMessage[] = [];
+  raw.forEach((item, index) => {
+    const message = normalizeMessage(item, `loaded-${index}`);
+    if (message) out.push(message);
+  });
+  return out;
+}
+
+function normalizeThread(raw: unknown): SisecThreadSummary | null {
+  if (!raw || typeof raw !== "object") return null;
+  const row = raw as Partial<SisecThreadSummary>;
+  if (typeof row.id !== "string" || !row.id) return null;
+  return {
+    id: row.id,
+    title: typeof row.title === "string" && row.title ? row.title : "Chat",
+    updatedAt: typeof row.updatedAt === "string" ? row.updatedAt : new Date().toISOString(),
+  };
+}
 
 const MAX_FILES = 5;
 const MAX_IMAGE = 4 * 1024 * 1024;
@@ -130,6 +184,31 @@ function clientFileError(file: File): string | undefined {
   return undefined;
 }
 
+async function makeThumb(file: File): Promise<string | undefined> {
+  if (typeof createImageBitmap !== "function") return;
+  try {
+    const bmp = await createImageBitmap(file);
+    const max = 96;
+    const scale = Math.min(1, max / Math.max(bmp.width, bmp.height, 1));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bmp.width * scale));
+    canvas.height = Math.max(1, Math.round(bmp.height * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      bmp.close();
+      return;
+    }
+    ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    bmp.close();
+    let url = canvas.toDataURL("image/jpeg", 0.6);
+    if (url.length > 32_000) url = canvas.toDataURL("image/jpeg", 0.4);
+    if (!safeThumb(url)) return;
+    return url;
+  } catch {
+    return;
+  }
+}
+
 function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -166,15 +245,28 @@ function deviceSpeech(): SpeechCtor | null {
 
 export function SisecChat({
   lodgeName,
+  userId,
   initialPending,
+  initialThreads,
+  initialThreadId,
+  initialMessages,
 }: {
   lodgeName: string;
+  userId: string;
   initialPending: SisecProposal[];
+  initialThreads: SisecThreadSummary[];
+  initialThreadId: string | null;
+  initialMessages: SisecTranscriptMessage[];
 }) {
-  const [messages, setMessages] = useState<Msg[]>([]);
+  const [messages, setMessages] = useState<SisecTranscriptMessage[]>(initialMessages);
+  const [threads, setThreads] = useState<SisecThreadSummary[]>(initialThreads);
+  const [threadId, setThreadId] = useState<string | null>(initialThreadId);
   const [input, setInput] = useState("");
   const [pending, setPending] = useState<SisecProposal[]>(initialPending);
   const [busy, setBusy] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [draftReady, setDraftReady] = useState(false);
+  const [unsavedReply, setUnsavedReply] = useState("");
   const [error, setError] = useState("");
   const [chips, setChips] = useState<Chip[]>([]);
   const [plusOpen, setPlusOpen] = useState(false);
@@ -190,10 +282,14 @@ export function SisecChat({
   const chunksRef = useRef<Blob[]>([]);
   const abandonRef = useRef(false);
   const chipsRef = useRef<Chip[]>([]);
+  const heldRef = useRef<Chip[] | null>(null);
+  const loadGen = useRef(0);
   chipsRef.current = chips;
 
   const open = useMemo(() => pending.filter((p) => p.status === "pending"), [pending]);
   const goodChips = chips.filter((c) => !c.error);
+  const locked = busy || opening;
+  const currentTitle = threadId ? threads.find((thread) => thread.id === threadId)?.title || "This chat" : "New chat";
 
   function releaseChips(list: Chip[]) {
     for (const c of list) if (c.previewUrl) URL.revokeObjectURL(c.previewUrl);
@@ -220,6 +316,7 @@ export function SisecChat({
       window.removeEventListener("pagehide", onLeave);
       abandonDictation();
       releaseChips(chipsRef.current);
+      if (heldRef.current) releaseChips(heldRef.current);
     };
     // The recorder must stop when this page unmounts. Chips are released then too.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -231,6 +328,108 @@ export function SisecChat({
     return () => window.clearInterval(id);
   }, [dictating]);
 
+  function rememberThread(id: string | null) {
+    const value = id || "new";
+    document.cookie = sisecThreadCookieHeader(value);
+    try {
+      localStorage.setItem(sisecActiveKey(userId), value);
+    } catch {
+      /* private mode */
+    }
+  }
+
+  function readDraft(thread: string | null) {
+    try {
+      return (localStorage.getItem(sisecDraftKey(userId, thread)) || "").slice(0, 8000);
+    } catch {
+      return "";
+    }
+  }
+
+  function clearDraft(thread: string | null) {
+    try {
+      localStorage.removeItem(sisecDraftKey(userId, thread));
+    } catch {
+      /* private mode */
+    }
+  }
+
+  async function loadThread(id: string) {
+    const gen = ++loadGen.current;
+    setError("");
+    setUnsavedReply("");
+    setThreadId(id);
+    rememberThread(id);
+    setInput(readDraft(id));
+    setMessages([]);
+    setOpening(true);
+    try {
+      const res = await fetch(`/api/portal/sisec/threads/${encodeURIComponent(id)}`);
+      const data = await res.json().catch(() => ({}));
+      if (gen !== loadGen.current) return;
+      if (!res.ok) throw new Error(data.error || "That chat could not be opened.");
+      setMessages(messagesFromPayload(data.messages));
+      const thread = normalizeThread(data.thread);
+      if (thread) {
+        setThreads((prev) => [thread, ...prev.filter((item) => item.id !== thread.id)]);
+      }
+    } catch (err) {
+      if (gen !== loadGen.current) return;
+      setError(err instanceof Error ? err.message : "That chat could not be opened.");
+    } finally {
+      if (gen === loadGen.current) setOpening(false);
+    }
+  }
+
+  function startNew() {
+    if (locked || dictating) return;
+    loadGen.current += 1;
+    setOpening(false);
+    setThreadId(null);
+    setMessages([]);
+    setError("");
+    setUnsavedReply("");
+    rememberThread(null);
+    setInput(readDraft(null));
+  }
+
+  useEffect(() => {
+    if (!draftReady || busy) return;
+    try {
+      const key = sisecDraftKey(userId, threadId);
+      if (input) localStorage.setItem(key, input.slice(0, 8000));
+      else localStorage.removeItem(key);
+    } catch {
+      /* private mode */
+    }
+  }, [input, threadId, draftReady, busy, userId]);
+
+  useEffect(() => {
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem(sisecActiveKey(userId));
+    } catch {
+      saved = null;
+    }
+    const serverKey = initialThreadId || "new";
+    if (saved && saved !== serverKey) {
+      if (saved === "new") {
+        setThreadId(null);
+        setMessages([]);
+        setInput(readDraft(null));
+      } else if (isSisecThreadId(saved)) {
+        void loadThread(saved);
+      } else {
+        setInput(readDraft(initialThreadId));
+      }
+    } else {
+      setInput(readDraft(initialThreadId));
+    }
+    setDraftReady(true);
+    // The saved thread and unsent draft are read once, after this page is in the browser.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function upsertProposals(list: SisecProposal[]) {
     setPending((prev) => {
       const map = new Map(prev.map((p) => [p.id, p]));
@@ -240,7 +439,8 @@ export function SisecChat({
   }
 
   function addFiles(list: FileList | null) {
-    if (!list?.length) return;
+    if (!list?.length || locked || dictating) return;
+    const added: Chip[] = [];
     setChips((prev) => {
       const next = [...prev];
       for (const file of Array.from(list)) {
@@ -249,7 +449,7 @@ export function SisecChat({
         const error =
           total > MAX_TOTAL ? "Attachments together are larger than 8 MB." : clientFileError(file);
         const image = (file.type || "").startsWith("image/") || /\.(jpe?g|png|gif|webp)$/i.test(file.name);
-        next.push({
+        const chip: Chip = {
           id: `${Date.now()}-${next.length}-${file.name}`,
           name: file.name || "attachment",
           mime: file.type || "application/octet-stream",
@@ -257,11 +457,20 @@ export function SisecChat({
           file,
           previewUrl: image && !error ? URL.createObjectURL(file) : undefined,
           error,
-        });
+        };
+        next.push(chip);
+        added.push(chip);
       }
       return next;
     });
     setPlusOpen(false);
+    for (const chip of added) {
+      if (chip.error || !chip.previewUrl) continue;
+      void makeThumb(chip.file).then((thumb) => {
+        if (!thumb) return;
+        setChips((prev) => prev.map((item) => (item.id === chip.id ? { ...item, thumb } : item)));
+      });
+    }
   }
 
   function removeChip(id: string) {
@@ -371,10 +580,18 @@ export function SisecChat({
     }
   }
 
+  function restoreUnsent(raw: string, files: Chip[]) {
+    setMessages((prev) => prev.filter((message) => !message.id.startsWith("local-")));
+    setInput(raw);
+    setChips(files);
+    heldRef.current = null;
+  }
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const text = input.trim();
-    if (busy || dictating) return;
+    const raw = input;
+    const text = raw.trim();
+    if (locked || dictating) return;
     if (!text && goodChips.length === 0) {
       setError(chips.some((c) => c.error) ? "Remove the files SISec cannot send, or write a message." : "Write a message or add a file.");
       return;
@@ -383,40 +600,69 @@ export function SisecChat({
       setError("Remove the files SISec cannot send before sending.");
       return;
     }
-    const next: Msg[] = [
-      ...messages,
-      { role: "user", content: text, attachmentNames: goodChips.map((c) => c.name) },
-    ];
-    setMessages(next);
+    const files = goodChips;
+    const fromThread = threadId;
+    const localId = `local-${Date.now()}`;
+    const optimistic: SisecTranscriptMessage = {
+      id: localId,
+      role: "user",
+      content: text,
+      createdAt: new Date().toISOString(),
+      attachments: files.map((chip) => ({
+        name: chip.name,
+        kind: chip.previewUrl ? "image" : "file",
+        thumb: chip.thumb,
+      })),
+      outcomes: [],
+    };
+    heldRef.current = files;
+    setMessages((prev) => [...prev, optimistic]);
+    setUnsavedReply("");
     setInput("");
+    setChips([]);
     setBusy(true);
     setError("");
     try {
       const attachments = await Promise.all(
-        goodChips.map(async (c) => ({
-          name: c.name,
-          mime: c.mime,
-          data: await fileToBase64(c.file),
+        files.map(async (chip) => ({
+          name: chip.name,
+          mime: chip.mime,
+          data: await fileToBase64(chip.file),
+          thumb: chip.thumb,
         })),
       );
-      releaseChips(chips);
-      setChips([]);
       const res = await fetch("/api/portal/sisec/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          messages: next.map((m) => ({ role: m.role, content: m.content })),
+          threadId: fromThread,
+          content: text,
           attachments,
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "SISec is unavailable");
-      setMessages([
-        ...next,
-        { role: "assistant", content: data.text || "", proposals: data.proposals || [] },
-      ]);
       if (Array.isArray(data.proposals)) upsertProposals(data.proposals);
+      const userMessage = normalizeMessage(data.userMessage, "saved-user");
+      const assistantMessage = normalizeMessage(data.assistantMessage, "saved-assistant");
+      const thread = normalizeThread(data.thread);
+      if (!data.persisted || !userMessage || !assistantMessage || !thread) {
+        restoreUnsent(raw, files);
+        setUnsavedReply(typeof data.text === "string" ? data.text : "");
+        setError("This reply was not saved. A refresh will not keep it.");
+        return;
+      }
+      setMessages((prev) => [...prev.filter((message) => message.id !== localId), userMessage, assistantMessage]);
+      clearDraft(fromThread);
+      clearDraft(thread.id);
+      setThreadId(thread.id);
+      rememberThread(thread.id);
+      setThreads((prev) => [thread, ...prev.filter((item) => item.id !== thread.id)]);
+      releaseChips(files);
+      heldRef.current = null;
+      setInput("");
     } catch (err) {
+      restoreUnsent(raw, files);
       setError(err instanceof Error ? err.message : "Failed");
     } finally {
       setBusy(false);
@@ -433,34 +679,110 @@ export function SisecChat({
             <ProposalCard
               key={p.id}
               proposal={p}
-              onResolved={(id, status) =>
-                setPending((prev) => prev.map((x) => (x.id === id ? { ...x, status } : x)))
-              }
+              onResolved={(id, status) => {
+                setPending((prev) => prev.map((item) => (item.id === id ? { ...item, status } : item)));
+                setMessages((prev) =>
+                  prev.map((message) => ({
+                    ...message,
+                    outcomes: message.outcomes.map((outcome) =>
+                      outcome.id === id ? { ...outcome, status } : outcome,
+                    ),
+                  })),
+                );
+              }}
             />
           ))}
         </section>
       ) : null}
 
+      <div className="sisec-history">
+        <div className="sisec-history-bar">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={startNew}
+            disabled={locked || dictating || (threadId === null && messages.length === 0)}
+          >
+            New chat
+          </button>
+          <span className="tiny muted">{currentTitle}</span>
+        </div>
+        {threads.length > 0 ? (
+          <ul className="sisec-threads" aria-label="Your saved chats">
+            {threads.map((thread) => (
+              <li key={thread.id}>
+                <button
+                  type="button"
+                  className={`sisec-thread${thread.id === threadId ? " is-current" : ""}`}
+                  aria-current={thread.id === threadId ? "true" : undefined}
+                  title={new Date(thread.updatedAt).toLocaleString()}
+                  disabled={locked || dictating}
+                  onClick={() => {
+                    if (thread.id !== threadId) void loadThread(thread.id);
+                  }}
+                >
+                  {thread.title || "Chat"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="tiny muted">Your chats are saved for you on this lodge. A refresh keeps this conversation.</p>
+        )}
+      </div>
+
       <div className="card" style={{ minHeight: "12rem" }}>
-        {messages.length === 0 ? (
+        {messages.length === 0 && !opening ? (
           <p className="muted">
             Ask {lodgeName}&apos;s secretary to draft a page, a gallery caption, or public event
             wording. The microphone types into this box. It does not record a meeting. You will
             always see a preview and must confirm before anything is published.
           </p>
         ) : (
-          messages.map((m, i) => (
-            <div key={i} className={`sisec-msg sisec-msg-${m.role}`}>
+          messages.map((m) => (
+            <div key={m.id} className={`sisec-msg sisec-msg-${m.role}`}>
               <div className="tiny muted">{m.role === "user" ? "You" : "SISec"}</div>
               {m.content ? <p style={{ whiteSpace: "pre-wrap" }}>{m.content}</p> : null}
-              {m.attachmentNames?.length ? (
-                <p className="tiny muted">Attached: {m.attachmentNames.join(", ")}</p>
-              ) : null}
+              {m.attachments.map((attachment, index) => {
+                const thumb = safeThumb(attachment.thumb);
+                return (
+                  <p key={`${m.id}-${index}`} className="sisec-attach">
+                    {thumb ? (
+                      // Saved thumbs are small data URLs in this officer's chat.
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={thumb} alt="" />
+                    ) : (
+                      <span className="sisec-file">
+                        {attachment.kind === "image" ? "photo" : attachment.name.split(".").pop() || "file"}
+                      </span>
+                    )}
+                    <span>{attachment.name}</span>
+                  </p>
+                );
+              })}
+              {m.role === "assistant"
+                ? m.outcomes.map((outcome) => {
+                    const line = visibleOutcomeLine(outcome);
+                    if (!line) return null;
+                    return (
+                      <p key={outcome.id} className="tiny muted sisec-outcome">
+                        {outcome.summary ? `${outcome.summary}. ${line}` : line}
+                      </p>
+                    );
+                  })
+                : null}
             </div>
           ))
         )}
+        {unsavedReply ? (
+          <div className="sisec-msg sisec-msg-assistant">
+            <div className="tiny muted">SISec — not saved</div>
+            <p style={{ whiteSpace: "pre-wrap" }}>{unsavedReply}</p>
+          </div>
+        ) : null}
+        {opening ? <p className="muted tiny">Opening chat…</p> : null}
         {busy ? <p className="muted tiny">SISec is working…</p> : null}
-        {error ? <p className="flash">{error}</p> : null}
+        {error ? <p className="flash" style={{ whiteSpace: "pre-wrap" }}>{error}</p> : null}
         {offerDevice ? (
           <p>
             <button type="button" className="btn btn-secondary" onClick={dictateOnDevice}>
@@ -508,7 +830,7 @@ export function SisecChat({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             rows={3}
-            disabled={busy || dictating}
+            disabled={locked || dictating}
             placeholder="Message SISec. The mic button dictates into this box."
           />
         </label>
@@ -519,6 +841,7 @@ export function SisecChat({
               className="sisec-icon"
               aria-expanded={plusOpen}
               aria-label="Add a file, photo, or camera picture"
+              disabled={locked || dictating}
               onClick={() => setPlusOpen((v) => !v)}
             >
               +
@@ -542,12 +865,12 @@ export function SisecChat({
             className={`sisec-icon${dictating ? " is-live" : ""}`}
             aria-pressed={dictating}
             aria-label={dictating ? "Stop dictation" : "Dictate a message"}
-            disabled={busy}
+            disabled={locked && !dictating}
             onClick={() => void toggleMic()}
           >
             Mic
           </button>
-          <button type="submit" disabled={busy || dictating}>
+          <button type="submit" disabled={locked || dictating}>
             Send to SISec
           </button>
         </div>
@@ -586,7 +909,8 @@ export function SisecChat({
         />
         <p className="tiny muted">
           The mic types into the message. It does not record the meeting. Files stay in this chat
-          until you send them. They are not added to the public gallery.
+          until you send them. They are not added to the public gallery. A saved chat keeps the
+          file name and a small photo preview.
         </p>
       </form>
     </>

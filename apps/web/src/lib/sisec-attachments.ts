@@ -53,6 +53,22 @@ function sniffImage(buf: Buffer): string | null {
   return null;
 }
 
+const MAX_THUMB_CHARS = 32_000;
+const MAX_THUMB_BYTES = 24 * 1024;
+
+/** A small JPEG/PNG/GIF/WebP data URL safe to keep in chat history. Full photos are rejected. */
+export function compactImageDataUrl(dataUrl: string): string | undefined {
+  const trimmed = dataUrl.trim();
+  if (!trimmed || trimmed.length > MAX_THUMB_CHARS) return;
+  const match = /^data:(image\/(?:jpeg|png|gif|webp));base64,([A-Za-z0-9+/=]+)$/.exec(trimmed);
+  if (!match) return;
+  const buf = Buffer.from(match[2], "base64");
+  if (!buf.length || buf.length > MAX_THUMB_BYTES) return;
+  const sniffed = sniffImage(buf);
+  if (!sniffed || sniffed !== match[1]) return;
+  return `data:${sniffed};base64,${buf.toString("base64")}`;
+}
+
 function explainUnsupported(name: string, mime: string, ext: string): string {
   if (mime === "image/heic" || mime === "image/heif" || ext === "heic" || ext === "heif") {
     return `${name} is a HEIC photo. This lodge's AI cannot read HEIC. Take the photo again as JPEG, or export a JPEG.`;
