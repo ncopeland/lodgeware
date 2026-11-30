@@ -23,6 +23,8 @@ export async function POST(
     revalidatePath("/calendar");
     revalidatePath("/portal/site");
     revalidatePath("/portal/sisec");
+    revalidatePath("/portal/ledger");
+    revalidatePath("/", "layout");
     return NextResponse.json({ ok: true, proposal });
   } catch (e) {
     return NextResponse.json(

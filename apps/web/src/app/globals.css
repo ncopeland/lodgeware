@@ -932,3 +932,63 @@ button.link-button:disabled { opacity: 0.4; cursor: default; text-decoration: no
 .ledger-list li { border-left: 3px solid var(--line); padding-left: 0.5rem; }
 .ledger-list li.ledger-error { opacity: 0.75; }
 .ledger form.stack { margin-top: 0.5rem; }
+
+.safe-md p { margin: 0.2rem 0; }
+.sisec-composer .sisec-compose-actions {
+  display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;
+}
+.sisec-icon {
+  min-width: 3rem; min-height: 3rem; border-radius: 999px;
+  font-size: 1.15rem; padding: 0.4rem 0.85rem;
+}
+.sisec-icon.is-live { background: #9b2335; color: #fff; }
+.sisec-plus { position: relative; }
+.sisec-plus-menu {
+  position: absolute; z-index: 5; bottom: calc(100% + 0.35rem); left: 0;
+  display: flex; flex-direction: column; min-width: 9rem;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 0.8rem;
+  box-shadow: var(--shadow); padding: 0.35rem;
+}
+.sisec-plus-menu button { text-align: left; min-height: 2.75rem; }
+.sisec-live {
+  display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center;
+  padding: 0.7rem 0.8rem; border-radius: 0.8rem;
+  background: rgba(155, 35, 53, 0.1); border: 1px solid rgba(155, 35, 53, 0.45);
+}
+.sisec-live-dot {
+  width: 0.75rem; height: 0.75rem; border-radius: 999px; background: #9b2335;
+  box-shadow: 0 0 0 0 rgba(155, 35, 53, 0.6); animation: sisec-pulse 1.2s ease-out infinite;
+}
+@keyframes sisec-pulse {
+  70% { box-shadow: 0 0 0 0.45rem rgba(155, 35, 53, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(155, 35, 53, 0); }
+}
+.sisec-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.sisec-chips li {
+  display: flex; gap: 0.5rem; align-items: center;
+  border: 1px solid var(--line); border-radius: 0.8rem; padding: 0.35rem 0.5rem;
+}
+.sisec-chips li.is-bad { border-color: #9b2335; }
+.sisec-chips img { width: 3rem; height: 3rem; object-fit: cover; border-radius: 0.4rem; }
+.sisec-chip-name { flex: 1; font-size: 0.85rem; word-break: break-word; }
+.sisec-file {
+  width: 3rem; height: 3rem; display: grid; place-items: center;
+  background: var(--bg); border-radius: 0.4rem; font-size: 0.7rem; text-transform: uppercase;
+}
+.lemur-nav { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0 1rem; }
+.lemur-nav a {
+  min-height: 2.75rem; display: inline-flex; align-items: center;
+  padding: 0.35rem 0.8rem; border: 1px solid var(--line); border-radius: 999px;
+}
+.lemur-stats { display: grid; gap: 0.4rem; }
+.lemur-list { list-style: none; margin: 0.4rem 0; padding: 0; display: grid; gap: 0.45rem; }
+.lemur-list li, .lemur-list a {
+  display: flex; justify-content: space-between; gap: 0.6rem; align-items: baseline; flex-wrap: wrap;
+}
+.lemur-line { display: grid; gap: 0.35rem; }
+.lemur-seg { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.lemur-neg { color: #9b2335; }
+@media (min-width: 700px) {
+  .lemur-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lemur-line { grid-template-columns: 1.4fr 0.7fr 1fr auto; align-items: center; }
+}

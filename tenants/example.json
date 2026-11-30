@@ -25,7 +25,8 @@
     "tasks": true,
     "chat": true,
     "stripe": false,
-    "ai_assistant": false
+    "ai_assistant": false,
+    "ledger": false
   },
   "integrations": {
     "grandview": {

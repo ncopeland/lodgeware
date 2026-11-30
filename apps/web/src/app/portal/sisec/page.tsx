@@ -8,6 +8,7 @@ import {
   listPendingForOfficer,
 } from "@/lib/sisec";
 import { SisecChat } from "@/components/SisecChat";
+import { MinutesListenPanel } from "@/components/MinutesListenPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -27,13 +28,16 @@ export default async function SisecPage() {
       <h1>{SISEC_HEADER}</h1>
       <p className="muted">
         An officer-only assistant for {lodge.name} No. {lodge.number}&apos;s
-        public website. It can draft changes to History, What is Masonry,
-        gallery captions, and public event text. Every change is staged as a
-        preview with a diff; nothing is published until you confirm. Cancel
-        discards the draft.
+        public website. It can propose pages, home and visit text, custom pages,
+        gallery captions, and public event text. When Lemur Ledger is on, it can
+        preview a QIF, CSV, or OFX import. Every change is a preview with a diff.
+        Nothing is published until you confirm. Cancel discards the draft.
       </p>
       {available ? (
-        <SisecChat lodgeName={name} initialPending={pending} />
+        <>
+          <MinutesListenPanel returnTo="/portal/sisec" />
+          <SisecChat lodgeName={name} initialPending={pending} />
+        </>
       ) : (
         <article className="card" style={{ marginTop: "1rem" }}>
           <p style={{ margin: 0 }}>

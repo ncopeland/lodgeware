@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import type { PrismaClient } from "@prisma/client";
 import type { OfficerContext } from "@/lib/officer-auth";
 
 export type ContentLogSource = "editor" | "ai_assistant";
@@ -13,7 +14,8 @@ export type ContentTargetType =
   | "roster"
   | "pipeline"
   | "chat"
-  | "dues";
+  | "dues"
+  | "ledger";
 
 export async function logContentChange(opts: {
   ctx: OfficerContext;
@@ -24,8 +26,10 @@ export async function logContentChange(opts: {
   before?: unknown;
   after?: unknown;
   source?: ContentLogSource;
+  client?: PrismaClient;
 }) {
-  await prisma.contentChangeLog.create({
+  const db = opts.client ?? prisma;
+  await db.contentChangeLog.create({
     data: {
       lodgeId: opts.ctx.lodgeId,
       userId: opts.ctx.userId,

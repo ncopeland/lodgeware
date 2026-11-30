@@ -46,6 +46,13 @@ model Lodge {
   moduleChat         Boolean @default(true)
   moduleStripe        Boolean @default(false)
   moduleAiAssistant   Boolean @default(false)
+  /// Lemur Ledger (officer books). Off unless the lodge opts in.
+  moduleLedger        Boolean @default(false)
+  /// Officer confirmed that lodge rules permit recording a meeting to draft minutes.
+  /// Default off. This is the lodge's own confirmation, not legal advice.
+  minutesRecordingAllowed   Boolean   @default(false)
+  minutesRecordingAllowedAt DateTime?
+  minutesRecordingAllowedBy String?
 
   // Dual-mode SoT: when grandviewEnabled, GV owns configured scopes; local rows are cache.
   // dues + pipeline + chat are ALWAYS lodge-owned (never GV SoT).
@@ -85,6 +92,10 @@ model Lodge {
   chatChannels  ChatChannel[]
   chatMessages  ChatMessage[]
   chatReads     ChatChannelRead[]
+  minutesDrafts MinutesDraft[]
+  minutesRecordings MinutesRecording[]
+  ledgerAccounts LedgerAccount[]
+  ledgerTransactions LedgerTransaction[]
 }
 
 model User {
@@ -105,6 +116,7 @@ model User {
   announcements Announcement[]
   events        Event[]
   minutes       MinutesDoc[]
+  minutesDrafts MinutesDraft[]
   documents     LodgeDocument[]
 
   @@unique([lodgeId, email])
@@ -570,4 +582,100 @@ model SisecPendingChange {
   lodge Lodge @relation(fields: [lodgeId], references: [id], onDelete: Cascade)
 
   @@index([lodgeId, userId, status])
+}
+
+/// Unpublished minutes drafted from an officer-started recording.
+/// Publishing copies a row into MinutesDoc and is a separate, permissioned step.
+model MinutesDraft {
+  id          String   @id @default(cuid())
+  lodgeId     String
+  authorId    String?
+  title       String
+  meetingDate DateTime
+  /// stated | special | emergent. Degree work is never labeled "tyled".
+  kind        String   @default("stated")
+  summary     String
+  transcript  String?
+  /// draft | published | discarded
+  status      String   @default("draft")
+  publishedId String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  lodge  Lodge @relation(fields: [lodgeId], references: [id], onDelete: Cascade)
+  author User? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([lodgeId, status])
+}
+
+/// Visible recording session. Audio is not stored here.
+model MinutesRecording {
+  id        String    @id @default(cuid())
+  lodgeId   String
+  userId    String
+  userEmail String
+  userName  String?
+  startedAt DateTime  @default(now())
+  stoppedAt DateTime?
+  /// recording | stopped
+  status    String    @default("recording")
+
+  lodge Lodge @relation(fields: [lodgeId], references: [id], onDelete: Cascade)
+
+  @@index([lodgeId, status])
+}
+
+/// Lemur Ledger account. Double-entry, same shape as a GnuCash account tree.
+/// parentId is a plain id (no self-FK) so a lodge export can remap ids in any order.
+model LedgerAccount {
+  id          String   @id @default(cuid())
+  lodgeId     String
+  parentId    String?
+  name        String
+  fullName    String
+  /// BANK | CASH | ASSET | CREDIT | LIABILITY | INCOME | EXPENSE | EQUITY | STOCK | MUTUAL | RECEIVABLE | PAYABLE
+  type        String
+  description String   @default("")
+  code        String   @default("")
+  placeholder Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  lodge Lodge @relation(fields: [lodgeId], references: [id], onDelete: Cascade)
+
+  @@unique([lodgeId, fullName])
+  @@index([lodgeId, parentId])
+}
+
+model LedgerTransaction {
+  id          String   @id @default(cuid())
+  lodgeId     String
+  postedOn    DateTime
+  num         String   @default("")
+  description String
+  /// Dedupe key lives here as "import-id: ...".
+  notes       String   @default("")
+  enteredAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  lodge  Lodge         @relation(fields: [lodgeId], references: [id], onDelete: Cascade)
+  splits LedgerSplit[]
+
+  @@index([lodgeId, postedOn])
+}
+
+/// Signed cents. Splits on one transaction sum to 0.
+/// accountId is remapped on lodge import; the app checks the account exists.
+model LedgerSplit {
+  id            String @id @default(cuid())
+  lodgeId       String
+  transactionId String
+  accountId     String
+  valueCents    Int
+  memo          String @default("")
+
+  transaction LedgerTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@index([lodgeId, accountId])
+  @@index([transactionId])
 }

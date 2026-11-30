@@ -52,7 +52,8 @@ const ALL_TABS: Tab[] = [
       p.startsWith("/portal/trestleboard") ||
       p.startsWith("/portal/calendar") ||
       p.startsWith("/portal/bylaws") ||
-      p.startsWith("/portal/site"),
+      p.startsWith("/portal/site") ||
+      p.startsWith("/portal/ledger"),
   },
 ];
 

@@ -109,3 +109,11 @@ export function canAccessOfficerChat(role?: string | null) {
 export function canEditPublicSite(role?: string | null) {
   return isOfficer(role);
 }
+
+/**
+ * Lemur Ledger. Officers only, including the treasurer.
+ * Members and the public cannot open the books.
+ */
+export function canUseLedger(role?: string | null) {
+  return isOfficer(role);
+}

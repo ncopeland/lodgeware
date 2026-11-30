@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getLodge, getModules } from "@/lib/tenant";
-import { isOfficer } from "@/lib/roles";
+import { canUseLedger, isOfficer } from "@/lib/roles";
 import { PortalBottomNav } from "@/components/PortalBottomNav";
 import { ChatUnreadProvider } from "@/components/ChatUnread";
 import { PortalChatNavLink } from "@/components/PortalChatNavLink";
@@ -42,6 +42,9 @@ export default async function PortalLayout({
             {isOfficer(session.user.role) ? <Link href="/portal/site">Website</Link> : null}
             {isOfficer(session.user.role) && modules.ai_assistant ? (
               <Link href="/portal/sisec">SISec</Link>
+            ) : null}
+            {canUseLedger(session.user.role) && modules.ledger ? (
+              <Link href="/portal/ledger">Lemur Ledger</Link>
             ) : null}
             {modules.roster ? <Link href="/portal/roster">Roster</Link> : null}
             <Link href="/install">Install app</Link>

@@ -1,12 +1,13 @@
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getLodge } from "@/lib/tenant";
-import { canWriteMinutes } from "@/lib/roles";
+import { canWriteMinutes, isOfficer } from "@/lib/roles";
 import { requireModule } from "@/lib/modules";
 import { deleteMinutes, saveMinutes } from "@/lib/records-actions";
 import { dateInputValue, flashFrom, formatDay } from "@/lib/record-rules";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { PortalFlash } from "@/components/PortalFlash";
+import { MinutesListenPanel } from "@/components/MinutesListenPanel";
 
 const KIND_LABEL: Record<string, string> = { stated: "Stated", special: "Special", emergent: "Emergent" };
 const ACCEPT = ".pdf,.doc,.docx,.txt";
@@ -40,6 +41,7 @@ export default async function MinutesPage({
         add, edit, and delete them.
       </p>
       {topFlash ? <PortalFlash kind={flash.err ? "err" : "ok"}>{flash.err || flash.ok}</PortalFlash> : null}
+      {isOfficer(session?.user?.role) ? <MinutesListenPanel returnTo="/portal/minutes" /> : null}
       {canWrite && (
         <details className="card edit-details" id="add-minutes" open={flash.at === "add-minutes" && !!flash.err} style={{ margin: "1rem 0" }}>
           <summary>Add minutes</summary>

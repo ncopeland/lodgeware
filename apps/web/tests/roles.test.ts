@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   canEditPublicSite,
   canManageDues,
+  canUseLedger,
   isOfficer,
 } from "../src/lib/roles.ts";
 
@@ -18,6 +19,12 @@ test("isOfficer allows officers and line chairs, not members", () => {
 test("canEditPublicSite follows isOfficer", () => {
   assert.equal(canEditPublicSite("member"), false);
   assert.equal(canEditPublicSite("officer"), true);
+});
+
+test("canUseLedger is officers including the treasurer, not members", () => {
+  assert.equal(canUseLedger("member"), false);
+  assert.equal(canUseLedger("treasurer"), true);
+  assert.equal(canUseLedger("officer"), true);
 });
 
 test("canManageDues is treasurer/secretary/wm/admin only", () => {
