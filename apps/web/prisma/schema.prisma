@@ -79,6 +79,7 @@ model Lodge {
   gallery       GalleryItem[]
   contentLogs   ContentChangeLog[]
   sisecPending  SisecPendingChange[]
+  sisecThreads  SisecThread[]
   documents     LodgeDocument[]
   passwordResets PasswordResetToken[]
   syncRuns      SyncRun[]
@@ -118,6 +119,7 @@ model User {
   minutes       MinutesDoc[]
   minutesDrafts MinutesDraft[]
   documents     LodgeDocument[]
+  sisecThreads  SisecThread[]
 
   @@unique([lodgeId, email])
 }
@@ -582,6 +584,42 @@ model SisecPendingChange {
   lodge Lodge @relation(fields: [lodgeId], references: [id], onDelete: Cascade)
 
   @@index([lodgeId, userId, status])
+}
+
+/// One officer's SISec conversation in one lodge. Other officers cannot read it.
+model SisecThread {
+  id        String   @id @default(cuid())
+  lodgeId   String
+  userId    String
+  title     String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lodge    Lodge          @relation(fields: [lodgeId], references: [id], onDelete: Cascade)
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages SisecMessage[]
+
+  @@index([lodgeId, userId, updatedAt])
+}
+
+/// A saved SISec message. Photos keep a filename and a small thumb, not the original bytes.
+model SisecMessage {
+  id              String   @id @default(cuid())
+  threadId        String
+  lodgeId         String
+  userId          String
+  role            String
+  content         String
+  /// [{ name, kind: "image"|"file", thumb?: small data URL }]
+  attachmentsJson String   @default("[]")
+  /// SisecPendingChange ids. Status is read live from that table, not stored here.
+  proposalIdsJson String   @default("[]")
+  createdAt       DateTime @default(now())
+
+  thread SisecThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
+  @@index([lodgeId, userId])
 }
 
 /// Unpublished minutes drafted from an officer-started recording.

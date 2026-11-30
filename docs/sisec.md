@@ -32,9 +32,20 @@ There is no confirm tool in the model allowlist. SISec cannot confirm its own ch
 
 ## Chat
 
-- `POST /api/portal/sisec/chat` — officer chat; rate limited (20 requests / 10 minutes / officer). Body is `{ messages, attachments? }`. Attachments are base64 `{ name, mime, data }` on the latest message. A message may be attachments only.
+- `POST /api/portal/sisec/chat` — officer chat; rate limited (20 requests / 10 minutes / officer). Body is `{ threadId?, content, attachments? }`. `content` is only the new message. Earlier turns are loaded from that officer’s saved thread. Attachments are base64 `{ name, mime, data, thumb? }` on this message. A message may be attachments only. `thumb` is an optional small image data URL kept in history. The original photo bytes are not stored.
+- `GET /api/portal/sisec/threads/:id` — one saved thread for the signed-in officer. Another officer’s id returns 404.
 - `POST /api/portal/sisec/dictate` — audio from the message microphone. Returns text for the box. It does not create minutes. Same rate limit and the same AI key. If the provider cannot transcribe audio, the response says so.
 - `GET /api/portal/sisec/pending` — that officer’s open previews
+
+### Chat history
+
+Each officer has their own threads for this lodge, stored as `SisecThread` and `SisecMessage`. Opening `/portal/sisec` restores the thread they had open (or the latest one). **New chat** starts a blank thread and leaves the old one in the list. A refresh, including the browser reload after a microphone prompt, shows the same saved conversation.
+
+User and assistant messages are written only after SISec answers. If that request fails, nothing is added to the thread. Text still sitting in the box is kept in this browser so a refresh does not clear an unsent draft.
+
+Waiting-for-confirmation cards still come from `SisecPendingChange`. A saved message may note that a change was published or discarded. It does not turn a confirmed, cancelled, or expired proposal back into a Confirm button.
+
+Photos in history keep the filename and a small preview. When a later turn continues the thread, earlier attachments are sent to the model as `[photo: name]` or `[file: name]`, not as the original bytes. Attached files are still input only. They are not added to the gallery.
 
 Dictation prefers the lodge’s configured OpenAI-compatible audio endpoint (`AI_BASE_URL` + `/audio/transcriptions`, model `AI_TRANSCRIBE_MODEL` or `whisper-1`). Optional on-device speech is offered only after that call fails, and the box says the text did not come from the lodge AI.
 
