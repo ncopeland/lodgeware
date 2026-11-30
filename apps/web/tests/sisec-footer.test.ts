@@ -4,23 +4,23 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { lodgeSeed, withTempPrisma } from "./temp-db.ts";
 
-const FOOTER = "Ashlar Lodge No. 111 A.F. & A.M. · Fort Dodge, Iowa";
+const FOOTER = "Sample Lodge No. 42 A.F. & A.M. · Springfield, IL";
 
 test("footer copyright is staged, then confirm writes only footerLine", async () => {
   await withTempPrisma(async (prisma, dir, dbUrl) => {
     const lodge = await prisma.lodge.create({
       data: {
-        ...lodgeSeed("ashlar-footer", "Ashlar Lodge"),
-        number: "111",
-        city: "Fort Dodge",
-        state: "Iowa",
+        ...lodgeSeed("footer-sample", "Sample Lodge"),
+        number: "42",
+        city: "Springfield",
+        state: "IL",
         moduleAiAssistant: true,
       },
     });
     const wm = await prisma.user.create({
       data: {
         lodgeId: lodge.id,
-        email: "wm@ashlar-footer.example",
+        email: "wm@footer-sample.example",
         name: "Worshipful Master",
         role: "wm",
         active: true,
@@ -29,34 +29,34 @@ test("footer copyright is staged, then confirm writes only footerLine", async ()
     const officer = await prisma.user.create({
       data: {
         lodgeId: lodge.id,
-        email: "officer@ashlar-footer.example",
+        email: "officer@footer-sample.example",
         name: "Officer",
         role: "officer",
         active: true,
       },
     });
     const tenant = {
-      slug: "ashlar-footer",
-      name: "Ashlar Lodge",
-      number: "111",
-      jurisdiction: "Grand Lodge of Iowa, A.F. & A.M.",
-      city: "Fort Dodge",
-      state: "Iowa",
+      slug: "footer-sample",
+      name: "Sample Lodge",
+      number: "42",
+      jurisdiction: "Grand Lodge of Example",
+      city: "Springfield",
+      state: "IL",
       timezone: "America/Chicago",
       style: "A.F. & A.M.",
       jurisdictionAuto: false,
       branding: { primary: "#1a2744", accent: "#b8973a", bg: "#f4f1e8", ink: "#1c1917" },
       modules: { ai_assistant: true, ledger: false },
       meeting: { stated: "Second Thursday", time: "7:30 PM" },
-      address: { street: "1 Main", city: "Fort Dodge", state: "Iowa", zip: "50501" },
-      mailing: { street: "", city: "Fort Dodge", state: "Iowa", zip: "50501" },
+      address: { street: "1 Main", city: "Springfield", state: "IL", zip: "62701" },
+      mailing: { street: "", city: "Springfield", state: "IL", zip: "62701" },
       contact: { phone: "", email: "lodge@example.com" },
       authentikGroups: {},
     };
     const tenantFile = path.join(dir, "tenant.json");
     await writeFile(tenantFile, JSON.stringify(tenant));
     process.env.DATABASE_URL = dbUrl;
-    process.env.TENANT_SLUG = "ashlar-footer";
+    process.env.TENANT_SLUG = "footer-sample";
     process.env.TENANT_FILE = tenantFile;
     process.env.LODGEWARE_DATA = dir;
 
@@ -86,8 +86,8 @@ test("footer copyright is staged, then confirm writes only footerLine", async ()
     assert.match(proposal.previewHtml || "", /Nothing is live until you confirm/);
     const stagedFile = JSON.parse(await readFile(tenantFile, "utf8"));
     assert.equal(stagedFile.publicCopy, undefined);
-    assert.equal(stagedFile.name, "Ashlar Lodge");
-    assert.equal(stagedFile.number, "111");
+    assert.equal(stagedFile.name, "Sample Lodge");
+    assert.equal(stagedFile.number, "42");
 
     const pending = await prisma.sisecPendingChange.create({
       data: {
@@ -116,15 +116,15 @@ test("footer copyright is staged, then confirm writes only footerLine", async ()
     assert.equal(saved.publicCopy.footerLine, proposedLine);
     assert.equal(saved.publicCopy.headerLine, undefined);
     assert.equal(Object.keys(saved.publicCopy).join(","), "footerLine");
-    assert.equal(saved.name, "Ashlar Lodge");
-    assert.equal(saved.number, "111");
-    assert.equal(saved.city, "Fort Dodge");
-    assert.equal(saved.state, "Iowa");
+    assert.equal(saved.name, "Sample Lodge");
+    assert.equal(saved.number, "42");
+    assert.equal(saved.city, "Springfield");
+    assert.equal(saved.state, "IL");
     assert.equal(saved.style, "A.F. & A.M.");
     assert.equal(saved.modules.ledger, false);
     assert.doesNotMatch(saved.publicCopy.footerLine, /Automatic:/);
     const row = await prisma.lodge.findUnique({ where: { id: lodge.id } });
-    assert.equal(row?.name, "Ashlar Lodge");
-    assert.equal(row?.number, "111");
+    assert.equal(row?.name, "Sample Lodge");
+    assert.equal(row?.number, "42");
   });
 });
