@@ -2,6 +2,10 @@
 
 LodgeWare versions follow [semver](https://semver.org). Each production host can run one versioned codebase; per-lodge state (tenant file, `.env`, database, uploads) lives in a data directory and is not replaced by an upgrade.
 
+## Unreleased
+
+- The public header stays on one row from 861px up when the lodge name is long. The name and header line ellipsize if they do not fit; the nav, Members button, install link, and More menu stay on that row and do not shrink into unreadability. At 860px and below the phone menu is unchanged.
+
 ## v0.8.2 — 2026-11-28
 
 - Security: unauthenticated requests to the members portal, `/setup`, `/admin`, `/api/portal`, and `/api/push` are rejected in middleware before any protected page or API handler runs. Signed-out visitors are redirected to sign in; members APIs return 401. The gate covers plain requests, RSC (`RSC: 1`), and prefetch (`?_rsc=`), so a 307 no longer includes portal page content in the body. Layouts and pages keep their session checks.
