@@ -31,6 +31,7 @@ Features that talk to a third party stay off until you add *your* key or account
 
 - Stripe Pay Now and petition fee checkout (`modules.stripe`), using the lodge’s own Stripe account
 - Super Intelligent Secretary (SISec) officer assistant (`modules.ai_assistant`), using your xAI, OpenAI, or other OpenAI-compatible key
+- Lemur Ledger officer books (`modules.ledger`), stored in this lodge's database. Off unless you opt in. It does not use a shared bank connection.
 - Outbound email (contact form, petition notice, password reset) through your SMTP account, or a local sendmail-compatible program
 - Cloudflare Turnstile on public forms
 - Grand View integration when the lodge has API access (the client is ready; live access depends on the vendor)
@@ -112,13 +113,13 @@ Important fields:
 
 - Identity and branding, meeting time, address, mailing address
 - `branding.mark` — optional site-relative path to the lodge’s own logo. When omitted, the default LodgeWare mark is used
-- `modules` — `trestleboard`, `calendar`, `minutes`, `officers`, `roster`, `dues`, `pipeline`, `tasks`, `chat`, `stripe`, `ai_assistant`
+- `modules` — `trestleboard`, `calendar`, `minutes`, `officers`, `roster`, `dues`, `pipeline`, `tasks`, `chat`, `stripe`, `ai_assistant`, `ledger`
 - `petition` — PDF and/or online form; `feeCheckout` stays off unless Stripe is on
 - `payments` — provider env *names* only, never the keys themselves
 - `integrations.grandview` — off by default
 - `contact.public` — when false, phone and email stay off the public pages
 
-`modules.stripe` and `modules.ai_assistant` stay off unless the lodge opts in and supplies its own keys. See [docs/self-hosting.md](docs/self-hosting.md) and [docs/payments.md](docs/payments.md).
+`modules.stripe`, `modules.ai_assistant`, and `modules.ledger` stay off unless the lodge opts in. AI features need your own key. See [docs/self-hosting.md](docs/self-hosting.md), [docs/sisec.md](docs/sisec.md), [docs/lemur-ledger.md](docs/lemur-ledger.md), and [docs/payments.md](docs/payments.md).
 
 ## Upgrading
 

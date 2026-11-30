@@ -32,6 +32,8 @@ export type LodgeModuleFlags = {
   stripe: boolean;
   /** Officer-only Super Intelligent Secretary (SISec). */
   ai_assistant: boolean;
+  /** Officer-only Lemur Ledger. Off unless the lodge opts in. */
+  ledger: boolean;
 };
 
 export type TenantConfig = {
@@ -135,6 +137,7 @@ const DEFAULT_MODULES: LodgeModuleFlags = {
   chat: true,
   stripe: false,
   ai_assistant: false,
+  ledger: false,
 };
 
 function normalizeModules(raw: Partial<LodgeModuleFlags> | undefined): LodgeModuleFlags {
@@ -143,6 +146,7 @@ function normalizeModules(raw: Partial<LodgeModuleFlags> | undefined): LodgeModu
     ...(raw ?? {}),
     stripe: raw?.stripe ?? false,
     ai_assistant: raw?.ai_assistant ?? false,
+    ledger: raw?.ledger ?? false,
   };
 }
 
@@ -253,6 +257,7 @@ export function getModules(lodge?: { [k: string]: unknown } | null): LodgeModule
     chat: flag(fromFile.chat, "moduleChat"),
     stripe: flag(fromFile.stripe, "moduleStripe"),
     ai_assistant: flag(fromFile.ai_assistant, "moduleAiAssistant"),
+    ledger: flag(fromFile.ledger, "moduleLedger"),
   };
 }
 

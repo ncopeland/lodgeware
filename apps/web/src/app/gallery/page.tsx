@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { SafeMarkdown } from "@/components/SafeMarkdown";
 import { getLodge } from "@/lib/tenant";
 import type { Metadata } from "next";
 import { getPublicCopy } from "@/lib/public-copy";
@@ -167,13 +168,12 @@ export default async function GalleryPage({
             <figcaption>
               <strong>{item.title}</strong>
               <br />
-              {item.caption}
-              {item.attribution && (
-                <>
-                  <br />
-                  <span className="tiny muted">{item.attribution}</span>
-                </>
-              )}
+              {item.caption ? <SafeMarkdown compact source={item.caption} /> : null}
+              {item.attribution ? (
+                <span className="tiny muted">
+                  <SafeMarkdown compact source={item.attribution} />
+                </span>
+              ) : null}
             </figcaption>
           </figure>
         ))}

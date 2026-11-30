@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { getEnabledModules } from "@/lib/modules";
 import { getSession } from "@/lib/auth";
-import { isOfficer } from "@/lib/roles";
+import { canUseLedger, isOfficer } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "More" };
 
@@ -10,6 +10,7 @@ export default async function PortalMorePage() {
   const modules = await getEnabledModules();
   const session = await getSession();
   const officer = isOfficer(session?.user?.role);
+  const ledger = canUseLedger(session?.user?.role);
   const links: { href: string; title: string; hint: string; show: boolean }[] = [
     { href: "/portal/tasks", title: "Tasks", hint: "Lodge tasks · GV syncable", show: modules.tasks },
     { href: "/portal/chat", title: "Group chat", hint: "Lodge & officers channels", show: modules.chat },
@@ -17,6 +18,7 @@ export default async function PortalMorePage() {
     { href: "/portal/calendar", title: "Calendar", hint: "Meetings & events", show: modules.calendar },
     { href: "/portal/site", title: "Website", hint: "Public pages, gallery, and events", show: officer },
     { href: "/portal/sisec", title: "SISec", hint: "Super Intelligent Secretary", show: officer && modules.ai_assistant },
+    { href: "/portal/ledger", title: "Lemur Ledger", hint: "Officer books · QIF, CSV, OFX", show: ledger && modules.ledger },
     { href: "/portal/minutes", title: "Minutes", hint: "Meeting archive", show: modules.minutes },
     { href: "/portal/bylaws", title: "Bylaws", hint: "Governing documents · members only", show: true },
     { href: "/portal/pipeline", title: "Pipeline", hint: "Candidates & degrees", show: modules.pipeline },

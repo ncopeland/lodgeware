@@ -25,7 +25,8 @@ import {
   EVENT_TEXT_MAX,
 } from "@/lib/content-sanitize";
 import { fieldDiff } from "@/lib/text-diff";
-import { getLodge, getModules, loadTenantFile } from "@/lib/tenant";
+import { clearTenantCache, getLodge, getModules, loadTenantFile } from "@/lib/tenant";
+import { canUseLedger } from "@/lib/roles";
 import {
   DEFAULT_XAI_BASE,
   DEFAULT_XAI_MODEL,
@@ -34,6 +35,27 @@ import {
   aiConfigured,
   aiModel,
 } from "@/lib/ai-provider";
+import {
+  HOME_COPY_FIELDS,
+  applyCustomProposal,
+  applyHomeCopy,
+  assertHomeCopyEditor,
+  listSiteContent,
+  previewCustomPage,
+  previewHomeCopy,
+  previewRetireCustomPage,
+  readSitePage,
+} from "@/lib/sisec-site";
+import {
+  applyStagedLedgerImport,
+  listAccounts,
+  previewImport,
+  register,
+  summary,
+  type StagedPosting,
+} from "@/lib/ledger";
+import { providerContent, type PreparedAttachment } from "@/lib/sisec-attachments";
+import type { ContentTargetType } from "@/lib/content-log";
 
 export const SISEC_HEADER = "Super Intelligent Secretary (SISec)";
 export const SISEC_SHORT = "SISec";
@@ -63,7 +85,19 @@ export async function sisecModuleOn(): Promise<boolean> {
   return getModules(lodge).ai_assistant === true;
 }
 
-export type PendingKind = "page" | "gallery" | "event";
+export type PendingKind =
+  | "page"
+  | "gallery"
+  | "event"
+  | "custom_page"
+  | "home_copy"
+  | "ledger_import";
+
+function logTarget(kind: PendingKind): ContentTargetType {
+  if (kind === "custom_page" || kind === "home_copy") return "page";
+  if (kind === "ledger_import") return "ledger";
+  return kind;
+}
 
 export type SisecProposal = {
   id: string;
@@ -143,7 +177,7 @@ async function stagePending(
   await logContentChange({
     ctx,
     action: `propose_${opts.kind}`,
-    targetType: opts.kind,
+    targetType: logTarget(opts.kind),
     targetId: opts.targetId,
     summary: `SISec proposal: ${opts.summary}`,
     before: opts.before,
@@ -154,26 +188,21 @@ async function stagePending(
 }
 
 export async function listReadablePages(ctx: OfficerContext) {
-  const pages = await prisma.contentPage.findMany({
-    where: {
-      lodgeId: ctx.lodgeId,
-      slug: { in: ["history", "what-is-masonry"] },
-    },
-    orderBy: { slug: "asc" },
-  });
-  return pages.map((p) => ({
-    slug: p.slug,
-    title: p.title,
-    updatedAt: p.updatedAt.toISOString(),
-    excerpt: p.body.slice(0, 240),
-  }));
+  return listSiteContent(ctx.lodgeId);
 }
 
 export async function readPage(ctx: OfficerContext, slug: string) {
-  if (!isPublicPageSlug(slug)) throw new Error("That page cannot be read here");
-  const page = await getPublicPage(ctx.lodgeId, slug);
-  if (!page) return { slug, title: "", body: "", exists: false };
-  return { slug: page.slug, title: page.title, body: page.body, exists: true };
+  if (isPublicPageSlug(slug)) {
+    const page = await getPublicPage(ctx.lodgeId, slug);
+    if (!page) return { slug, title: "", body: "", exists: false };
+    return { slug: page.slug, title: page.title, body: page.body, exists: true };
+  }
+  if (slug === "home") return readSitePage(ctx.lodgeId, slug);
+  const page = await readSitePage(ctx.lodgeId, slug);
+  if (!page.exists || !("custom" in page) || !page.custom) {
+    throw new Error("That page cannot be read here");
+  }
+  return page;
 }
 
 export async function listReadableGallery(ctx: OfficerContext) {
@@ -285,6 +314,99 @@ export async function proposeEventText(
   });
 }
 
+export async function proposeCustomPage(
+  ctx: OfficerContext,
+  input: { id?: string; title: string; body: string; slug?: string; published?: boolean },
+) {
+  const preview = await previewCustomPage(ctx.lodgeId, input);
+  return stagePending(ctx, {
+    kind: "custom_page",
+    action: preview.action,
+    targetId: preview.targetId,
+    summary: preview.summary,
+    before: preview.before,
+    after: preview.after,
+    previewHtml: preview.previewHtml,
+  });
+}
+
+export async function proposeRetireCustomPage(ctx: OfficerContext, id: string) {
+  const preview = await previewRetireCustomPage(ctx.lodgeId, id);
+  return stagePending(ctx, {
+    kind: "custom_page",
+    action: preview.action,
+    targetId: preview.targetId,
+    summary: preview.summary,
+    before: preview.before,
+    after: preview.after,
+    previewHtml: preview.previewHtml,
+  });
+}
+
+export async function proposeHomeCopy(ctx: OfficerContext, fields: Record<string, unknown>) {
+  assertHomeCopyEditor(ctx, fields);
+  clearTenantCache();
+  const preview = previewHomeCopy(loadTenantFile(), fields);
+  return stagePending(ctx, {
+    kind: "home_copy",
+    action: preview.action,
+    targetId: preview.targetId,
+    summary: preview.summary,
+    before: preview.before,
+    after: preview.after,
+    previewHtml: preview.previewHtml,
+  });
+}
+
+async function assertLedgerFor(ctx: OfficerContext) {
+  const lodge = await prisma.lodge.findUnique({ where: { id: ctx.lodgeId } });
+  if (!lodge || getModules(lodge).ledger !== true) {
+    throw new Error("Lemur Ledger is turned off for this lodge.");
+  }
+  if (!canUseLedger(ctx.role)) throw new Error("You cannot use Lemur Ledger.");
+}
+
+export async function proposeLedgerImport(
+  ctx: OfficerContext,
+  input: {
+    account: string;
+    content: string;
+    format?: string;
+    filename?: string;
+    counter_in?: string | null;
+    counter_out?: string | null;
+    invert?: boolean;
+  },
+) {
+  await assertLedgerFor(ctx);
+  const preview = await previewImport(ctx.lodgeId, { ...input, dry_run: true });
+  const lines = preview.rows
+    .map(
+      (r) =>
+        `${r.date}  ${r.description}  ${r.amount}  ${r.suggested_account}${r.duplicate ? "  DUPLICATE" : ""}${r.uncategorized ? "  uncategorized" : ""}`,
+    )
+    .join("\n");
+  const table = preview.rows
+    .map(
+      (r) =>
+        `<tr><td>${escapeForPreview(r.date)}</td><td>${escapeForPreview(r.description)}${r.duplicate ? " (duplicate — will not post)" : ""}</td><td>${escapeForPreview(r.amount)}</td><td>${escapeForPreview(r.suggested_account)}</td></tr>`,
+    )
+    .join("");
+  return stagePending(ctx, {
+    kind: "ledger_import",
+    action: "import_ledger",
+    targetId: input.account,
+    summary: `Preview ${preview.format.toUpperCase()} import (${preview.rows.length} shown, ${preview.duplicates} duplicates). Not posted.`,
+    before: { summary: "Nothing posted yet." },
+    after: {
+      summary: lines || "(no rows parsed)",
+      format: preview.format,
+      postingsJson: JSON.stringify(preview.postings),
+    },
+    previewHtml: `<p>Preview only. Nothing is posted until you confirm.</p><table><thead><tr><th>Date</th><th>Payee</th><th>Amount</th><th>Suggested account</th></tr></thead><tbody>${table}</tbody></table>`,
+  });
+}
+
 export async function listPendingForOfficer(ctx: OfficerContext) {
   const rows = await prisma.sisecPendingChange.findMany({
     where: {
@@ -355,6 +477,16 @@ export async function confirmPending(
       },
       "ai_assistant",
     );
+  } else if (row.kind === "custom_page") {
+    await applyCustomProposal(ctx, row.action, row.targetId, after);
+  } else if (row.kind === "home_copy") {
+    assertHomeCopyEditor(ctx, after);
+    clearTenantCache();
+    await applyHomeCopy(ctx, after);
+  } else if (row.kind === "ledger_import") {
+    await assertLedgerFor(ctx);
+    const postings = JSON.parse(String(after.postingsJson || "[]")) as StagedPosting[];
+    await applyStagedLedgerImport(ctx, { summary: String(after.summary || ""), postings });
   } else {
     throw new Error("Unknown change type");
   }
@@ -365,7 +497,7 @@ export async function confirmPending(
   await logContentChange({
     ctx,
     action: `publish_${row.kind}`,
-    targetType: row.kind as "page" | "gallery" | "event",
+    targetType: logTarget(row.kind as PendingKind),
     targetId: row.targetId,
     summary: `SISec published: ${row.summary}`,
     before: JSON.parse(row.beforeJson),
@@ -391,7 +523,7 @@ export async function cancelPending(
   await logContentChange({
     ctx,
     action: `cancel_${row.kind}`,
-    targetType: row.kind as "page" | "gallery" | "event",
+    targetType: logTarget(row.kind as PendingKind),
     targetId: row.targetId,
     summary: `SISec cancelled: ${row.summary}`,
     before: JSON.parse(row.beforeJson),
@@ -407,7 +539,8 @@ export const SISEC_TOOLS = [
     type: "function" as const,
     function: {
       name: "list_pages",
-      description: "List this lodge's public content pages (history, what-is-masonry).",
+      description:
+        "List this lodge's public pages, custom pages, home text, and the current public header and footer lines (including the automatic line).",
       parameters: { type: "object", properties: {}, additionalProperties: false },
     },
   },
@@ -415,11 +548,12 @@ export const SISEC_TOOLS = [
     type: "function" as const,
     function: {
       name: "get_page",
-      description: "Read the current title and body of one public content page.",
+      description:
+        "Read one page. slug is history, what-is-masonry, home, header, footer, or the address of an existing custom page. header and footer include the automatic line when the stored value is blank. Does not invent pages.",
       parameters: {
         type: "object",
         properties: {
-          slug: { type: "string", enum: ["history", "what-is-masonry"] },
+          slug: { type: "string" },
         },
         required: ["slug"],
         additionalProperties: false,
@@ -465,7 +599,7 @@ export const SISEC_TOOLS = [
     function: {
       name: "propose_gallery_caption",
       description:
-        "Stage a preview of a gallery title/caption change. This does NOT publish. The officer must confirm in the portal.",
+        "Stage a preview of a gallery title, caption, or attribution. This does NOT publish. Prefer a short credit with a markdown link, such as Photo: [Name](https://example.com). Do not paste a long or raw URL. Do not invent photos.",
       parameters: {
         type: "object",
         properties: {
@@ -484,7 +618,7 @@ export const SISEC_TOOLS = [
     function: {
       name: "propose_event_text",
       description:
-        "Stage a preview of a public event's title or description. This does NOT publish. The officer must confirm in the portal.",
+        "Stage a preview of an existing public event's title or description. This does NOT publish and does not create events. Never label degree work as tyled.",
       parameters: {
         type: "object",
         properties: {
@@ -493,6 +627,105 @@ export const SISEC_TOOLS = [
           description: { type: "string" },
         },
         required: ["id"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "propose_custom_page",
+      description:
+        "Stage a new custom page or an update to an existing one at /p/<slug>. The title is the navigation label. This does NOT publish. Pass id to update. Do not invent a page type outside custom pages.",
+      parameters: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          title: { type: "string" },
+          slug: { type: "string" },
+          body: { type: "string" },
+          published: { type: "boolean" },
+        },
+        required: ["title", "body"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "propose_retire_custom_page",
+      description:
+        "Stage removal of an existing custom page. This does NOT delete it until the officer confirms.",
+      parameters: {
+        type: "object",
+        properties: { id: { type: "string" } },
+        required: ["id"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "propose_home_copy",
+      description: `Stage home or visit page text (${HOME_COPY_FIELDS.join(", ")}), or the public headerLine and footerLine. Read the current footer and header first. Nothing is published until the Worshipful Master, Secretary, or an admin confirms. Does not change colors, dues, lodge name, or module flags.`,
+      parameters: {
+        type: "object",
+        properties: Object.fromEntries(
+          [...HOME_COPY_FIELDS, "headerLine", "footerLine"].map((k) => [k, { type: "string" }]),
+        ),
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "list_ledger_accounts",
+      description: "List this lodge's Lemur Ledger accounts. Only when the ledger module is on.",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "get_ledger_register",
+      description: "Read one Lemur Ledger account register for this lodge only.",
+      parameters: {
+        type: "object",
+        properties: { account: { type: "string" } },
+        required: ["account"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "get_ledger_summary",
+      description: "Balances and account totals for this lodge's Lemur Ledger only.",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "propose_ledger_import",
+      description:
+        "Parse a QIF, CSV, or OFX statement and stage a preview. Does NOT post. The officer must confirm. Do not delete transactions or change settings. Unmatched categories stay uncategorized.",
+      parameters: {
+        type: "object",
+        properties: {
+          account: { type: "string", description: "Account id to import into" },
+          content: { type: "string" },
+          format: { type: "string", enum: ["qif", "csv", "ofx"] },
+          filename: { type: "string" },
+          counter_in: { type: "string" },
+          counter_out: { type: "string" },
+          invert: { type: "boolean" },
+        },
+        required: ["account", "content"],
         additionalProperties: false,
       },
     },
@@ -539,35 +772,114 @@ async function runTool(
         description:
           args.description !== undefined ? String(args.description) : undefined,
       });
+    case "propose_custom_page":
+      return proposeCustomPage(ctx, {
+        id: args.id ? String(args.id) : undefined,
+        title: String(args.title || ""),
+        body: String(args.body || ""),
+        slug: args.slug !== undefined ? String(args.slug) : undefined,
+        published: args.published !== false,
+      });
+    case "propose_retire_custom_page":
+      return proposeRetireCustomPage(ctx, String(args.id || ""));
+    case "propose_home_copy":
+      return proposeHomeCopy(ctx, args);
+    case "list_ledger_accounts":
+      await assertLedgerFor(ctx);
+      return listAccounts(ctx.lodgeId, true);
+    case "get_ledger_register":
+      await assertLedgerFor(ctx);
+      return register(ctx.lodgeId, String(args.account || args.id || ""));
+    case "get_ledger_summary":
+      await assertLedgerFor(ctx);
+      return summary(ctx.lodgeId);
+    case "propose_ledger_import":
+      return proposeLedgerImport(ctx, {
+        account: String(args.account || ""),
+        content: String(args.content || ""),
+        format: args.format !== undefined ? String(args.format) : undefined,
+        filename: args.filename !== undefined ? String(args.filename) : undefined,
+        counter_in: args.counter_in ? String(args.counter_in) : null,
+        counter_out: args.counter_out ? String(args.counter_out) : null,
+        invert: Boolean(args.invert),
+      });
     default:
       throw new Error(`Tool not allowed: ${name}`);
   }
 }
 
+/** Officer-facing tool runner. There is no confirm or publish tool. */
+export async function executeSisecTool(ctx: OfficerContext, name: string, rawArgs = "{}") {
+  return runTool(ctx, name, rawArgs);
+}
+
 export type ChatMessage = { role: "system" | "user" | "assistant" | "tool"; content: string; tool_call_id?: string; tool_calls?: unknown };
 
-export function sisecSystemPrompt(lodgeName: string, lodgeNumber: string): string {
-  return [
+export function sisecSystemPrompt(
+  lodgeName: string,
+  lodgeNumber: string,
+  opts?: { ledger?: boolean },
+): string {
+  const lines = [
     `You are ${SISEC_HEADER}, the officer assistant for ${lodgeName} No. ${lodgeNumber} only.`,
-    "You may read and propose edits to this lodge's public website content: the History and What is Masonry pages, gallery titles/captions, and public event titles/descriptions.",
-    "You cannot change dues, users, roles, settings, passwords, other lodges, or anything outside that public content. If asked, refuse briefly and offer to help with this lodge's public pages instead.",
-    "Edits are never published by you. Use the propose_* tools only. They stage a preview. Tell the officer they must review the preview (rendered text plus a diff) and click Confirm before it goes live, or Cancel to discard it. Never claim a change is live.",
-    "Do not invent pages, photos, or events that you have not listed. Prefer to read first, then propose.",
-  ].join(" ");
+    "You help an officer build and update this lodge's public website. You may read and propose edits the officer editor already allows: History and What is Masonry, home and visit page text (intro, history box, captions, contact lead), the public header line and footer line, custom pages at /p/<slug> (the title is the menu label; you may propose a new page, an update, or retiring one), gallery titles, captions, and short attributions, and public event titles and descriptions.",
+    "You can propose headerLine and footerLine. Read get_page with slug footer or header first. The text you get is the line the public sees, including the automatic line when the stored field is blank. To add a copyright, put it in front of that current line and keep the rest of the line. Do not invent a city, style, or lodge name. Do not change the lodge name, number, identity, colors, theme, dues, modules, officers, or the jurisdiction link. A blank headerLine or footerLine keeps the automatic line. Never store text that starts with Automatic:.",
+    "Header and footer proposals are confirmed by the Worshipful Master, Secretary, or an admin. If this officer cannot confirm, say that and ask one of them to confirm. Do not say you are unable to edit the footer.",
+    "You cannot change dues, users, roles, passwords, other lodges, the filesystem, or module flags (including minutes-recording permission and whether Lemur Ledger is on). If asked for those, refuse briefly.",
+    "Edits are never published by you. There is no confirm tool. Use propose_* only. They stage a preview. Tell the officer to review the rendered text and the diff, then click Confirm or Cancel. Never claim a change is live. Never say a page, import, or minutes draft has been published.",
+    "Do not invent current officers, past masters, photos, or events. Do not add held-back past masters. Do not label degree events tyled. Prefer to read first, then propose.",
+    "For gallery credits, prefer a short caption with a markdown link, not a huge or raw URL.",
+    "Meeting minutes are not posted from chat. You cannot start a recording, turn recording permission on, or publish minutes. The message microphone is dictation into the chat, not a meeting recording.",
+    "Photos and files the officer attaches are input to you only. Do not place them on the public site, the gallery, or a new page. Do not invent who is in a photo, a caption, or an event from an image. You may propose a caption only for a gallery item you have already listed. A statement file is text for a ledger preview when the ledger is on. It is not posted until the officer confirms.",
+  ];
+  if (opts?.ledger) {
+    lines.push(
+      "Lemur Ledger is on for this lodge. You may read its accounts, register, and summary (this lodge only) and propose a QIF, CSV, or OFX import. propose_ledger_import only stages a preview. You must not post, delete transactions, or change ledger settings. Unmatched categories stay as Imbalance-USD. Dues are a different book; do not mix them.",
+    );
+  } else {
+    lines.push("Lemur Ledger is off. Do not invent balances or offer to import a statement.");
+  }
+  return lines.join(" ");
 }
+
+const LEDGER_TOOL_NAMES = new Set([
+  "list_ledger_accounts",
+  "get_ledger_register",
+  "get_ledger_summary",
+  "propose_ledger_import",
+]);
+
+export async function sisecToolsFor(ctx: OfficerContext) {
+  let ledger = false;
+  try {
+    const lodge = await prisma.lodge.findUnique({ where: { id: ctx.lodgeId } });
+    ledger = Boolean(lodge && getModules(lodge).ledger && canUseLedger(ctx.role));
+  } catch {
+    ledger = false;
+  }
+  const tools = ledger ? SISEC_TOOLS : SISEC_TOOLS.filter((t) => !LEDGER_TOOL_NAMES.has(t.function.name));
+  return { tools, ledger };
+}
+
+export type SisecTurnMessage = {
+  role: "user" | "assistant";
+  content: string;
+  attachments?: PreparedAttachment[];
+};
 
 export async function runSisecTurn(
   ctx: OfficerContext,
-  messages: { role: "user" | "assistant"; content: string }[],
+  messages: SisecTurnMessage[],
 ): Promise<{ text: string; proposals: SisecProposal[] }> {
   const key = aiApiKey();
   if (!key) throw new Error("SISec is not configured");
   const tenant = loadTenantFile();
   const lodgeName = tenant.name;
   const lodgeNumber = tenant.number;
+  const { tools, ledger } = await sisecToolsFor(ctx);
   const apiMessages: Record<string, unknown>[] = [
-    { role: "system", content: sisecSystemPrompt(lodgeName, lodgeNumber) },
-    ...messages.map((m) => ({ role: m.role, content: m.content })),
+    { role: "system", content: sisecSystemPrompt(lodgeName, lodgeNumber, { ledger }) },
+    ...messages.map((m) => ({ role: m.role, content: providerContent(m) })),
   ];
   const proposals: SisecProposal[] = [];
   let text = "";
@@ -581,7 +893,7 @@ export async function runSisecTurn(
       body: JSON.stringify({
         model: aiModel(),
         messages: apiMessages,
-        tools: SISEC_TOOLS,
+        tools,
         tool_choice: "auto",
         temperature: 0.3,
       }),
