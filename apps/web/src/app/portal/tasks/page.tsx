@@ -1,12 +1,10 @@
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getLodge, getIntegrations } from "@/lib/tenant";
-import { canManageTasks } from "@/lib/roles";
+import { canManageTasks, roleLabel, TASK_ASSIGNEE_ROLES } from "@/lib/roles";
 import { canLocallyEdit, scopeIsGvSot } from "@/lib/source-of-truth";
 import { createLodgeTask, updateLodgeTaskStatus } from "@/lib/actions";
 import { requireModule } from "@/lib/modules";
-
-const ROLES = ["wm", "sw", "jw", "treasurer", "secretary", "sd", "jd", "officer"];
 
 export default async function TasksPage() {
   await requireModule('tasks');
@@ -74,9 +72,9 @@ export default async function TasksPage() {
             Assign to office
             <select name="assigneeRole" defaultValue="">
               <option value="">—</option>
-              {ROLES.map((r) => (
+              {TASK_ASSIGNEE_ROLES.map((r) => (
                 <option key={r} value={r}>
-                  {r}
+                  {r} — {roleLabel(r)}
                 </option>
               ))}
             </select>
@@ -122,7 +120,7 @@ export default async function TasksPage() {
             </h3>
             <p className="tiny muted">
               {t.category ?? "task"}
-              {t.assigneeRole && ` · ${t.assigneeRole}`}
+              {t.assigneeRole && ` · ${roleLabel(t.assigneeRole)}`}
               {t.assignee && ` · ${t.assignee.name}`}
               {t.dueAt && ` · due ${t.dueAt.toLocaleDateString()}`}
               {t.externalId && ` · gv:${t.externalId}`}

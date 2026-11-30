@@ -5,13 +5,14 @@ import { mkdtemp, readFile, rm } from "fs/promises";
 import { getSession } from "@/lib/auth";
 import { getLodge } from "@/lib/tenant";
 import { exportLodge } from "@/lib/lodge-archive";
+import { hasAdminPowers } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
 /** Admin-only download of this lodge's portable archive. */
 export async function GET() {
   const session = await getSession();
-  if (!session?.user || session.user.role !== "admin") {
+  if (!session?.user || !hasAdminPowers(session.user.role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const lodge = await getLodge();

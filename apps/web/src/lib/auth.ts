@@ -148,6 +148,7 @@ export const authOptions: NextAuthOptions = {
             name: user.name ?? undefined,
             authentikSub: user.id,
             role,
+            // Lodge affiliation is not derived from groups. Leave lodgeName as stored.
             active: true,
             lastLoginAt: now,
           },

@@ -1,3 +1,5 @@
+import { hasAdminPowers } from "@/lib/roles";
+
 /**
  * Pure rules for portal record editing (officers, minutes, bylaws, roster,
  * pipeline, chat). No I/O so they can be unit-tested.
@@ -127,12 +129,12 @@ export function oneOf<T extends string>(raw: unknown, allowed: readonly T[], lab
   return v;
 }
 
-/** Chat: the author (by email) or an admin may delete a message. */
+/** Chat: the author (by email), an admin, or the webmaster may delete a message. */
 export function canDeleteChatMessage(
   user: { email?: string | null; role?: string | null },
   msg: { authorId?: string | null },
 ) {
-  if (user.role === "admin") return true;
+  if (hasAdminPowers(user.role)) return true;
   const me = user.email?.trim().toLowerCase();
   const author = msg.authorId?.trim().toLowerCase();
   return Boolean(me && author && me === author);

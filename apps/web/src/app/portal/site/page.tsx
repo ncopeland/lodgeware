@@ -4,7 +4,7 @@ import { getOfficerOrNull } from "@/lib/officer-auth";
 import { getLodge, getPetitionConfig, loadTenantFile } from "@/lib/tenant";
 import { prisma } from "@/lib/db";
 import { PUBLIC_PAGE_SLUGS } from "@/lib/content-sanitize";
-import { canManageSiteSettings } from "@/lib/roles";
+import { canManageSiteSettings, hasAdminPowers } from "@/lib/roles";
 import {
   defaultFooterLine,
   defaultHeaderLine,
@@ -280,7 +280,7 @@ export default async function WebsiteEditorPage({
         ))}
       </nav>
 
-      {officer.role === "admin" ? (
+      {hasAdminPowers(officer.role) ? (
         <p className="tiny">
           <a href="/api/portal/export">Download lodge archive</a>{" "}
           <span className="muted">(settings, content, and media — no passwords or API keys)</span>
@@ -290,7 +290,7 @@ export default async function WebsiteEditorPage({
       {!canSettings ? (
         <p className="card muted">
           Website settings can be changed by the Worshipful Master, the
-          Secretary, or an admin. You can still edit pages and the gallery
+          Secretary, an admin, or the webmaster. You can still edit pages and the gallery
           below.
         </p>
       ) : null}

@@ -1,10 +1,17 @@
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { getIntegrations, getLodge } from "@/lib/tenant";
-import { canManageRoster, isOfficer } from "@/lib/roles";
+import { getIntegrations, getLodge, loadTenantFile } from "@/lib/tenant";
+import {
+  canManageRoster,
+  formatPortalIdentity,
+  isOfficer,
+  roleOptionsForEditor,
+  roleSelectValue,
+  suggestedLodgeNames,
+} from "@/lib/roles";
 import { requireModule } from "@/lib/modules";
 import { canLocallyEdit } from "@/lib/source-of-truth";
-import { upsertRosterMember, sendRosterPasswordReset } from "@/lib/actions";
+import { savePortalIdentity, upsertRosterMember, sendRosterPasswordReset } from "@/lib/actions";
 import { deleteRosterMember, saveRosterMember, setRosterActive } from "@/lib/records-actions";
 import { ROSTER_STATUSES, flashFrom } from "@/lib/record-rules";
 import { ConfirmButton } from "@/components/ConfirmButton";
@@ -44,6 +51,7 @@ export default async function RosterPage({
           email: true,
           passwordHash: true,
           role: true,
+          lodgeName: true,
           lastLoginAt: true,
         },
       })
@@ -72,9 +80,18 @@ export default async function RosterPage({
 
   const flashRowId = flash.at.startsWith("m-") ? flash.at.slice(2) : "";
   const flashInRow = flashRowId && members.some((m) => m.id === flashRowId);
+  const lodgeSuggestions = suggestedLodgeNames(
+    loadTenantFile().publicCopy?.shortName || lodge.name,
+  );
+  const editorRole = session?.user?.role;
 
   return (
     <>
+      <datalist id="lodge-name-suggestions">
+        {lodgeSuggestions.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
       <h1>Roster</h1>
       <p className="muted">
         Brothers with an email can sign in at <a href="/login">/login</a> after
@@ -116,6 +133,31 @@ export default async function RosterPage({
               Notes
               <textarea name="notes" rows={2} />
             </label>
+            <label>
+              Login role
+              <select name="role" defaultValue="">
+                <option value="">Chair if he holds one, otherwise member</option>
+                {roleOptionsForEditor(editorRole, "member")
+                  .filter((option) => option.value !== "member")
+                  .map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label>
+              Lodge
+              <input
+                name="lodgeName"
+                list="lodge-name-suggestions"
+                maxLength={40}
+                placeholder="Short lodge name"
+              />
+            </label>
+            <p className="tiny muted" style={{ margin: 0 }}>
+              Role and Lodge are stored separately. Visitor is a lodge name, not part of the role.
+            </p>
             <button type="submit">Add</button>
           </form>
         </details>
@@ -155,11 +197,11 @@ export default async function RosterPage({
                 </td>
                 <td data-label="Email" className="wrap-anywhere">{m.email}</td>
                 <td data-label="Phone">{m.phone}</td>
-                <td data-label="Account" className="tiny muted">
+                <td data-label="Account" className="tiny muted wrap-anywhere">
                   {!m.email
                     ? "No email"
-                    : u?.passwordHash
-                      ? `Ready (${u.role})`
+                    : u
+                      ? `${u.passwordHash ? "Ready" : "Needs password"} · ${formatPortalIdentity(u.role, u.lodgeName)}`
                       : "Needs password"}
                 </td>
                 <td data-label="Last login" className="tiny muted">{formatLogin(u?.lastLoginAt)}</td>
@@ -239,6 +281,42 @@ export default async function RosterPage({
                           </label>
                           <button type="submit">Save</button>
                         </form>
+                        {m.email ? (
+                          <form className="stack" action={savePortalIdentity}>
+                            <input type="hidden" name="email" value={m.email.toLowerCase()} />
+                            <input type="hidden" name="name" value={m.name} />
+                            <h4 style={{ margin: 0 }}>Portal login</h4>
+                            <p className="tiny muted" style={{ margin: 0 }}>
+                              Role and Lodge are two fields. A Master Mason from another lodge is role MM and that lodge&apos;s short name. Visitor is the lodge name, not a third field.
+                            </p>
+                            <label>
+                              Role
+                              <select
+                                key={roleSelectValue(u?.role)}
+                                name="role"
+                                defaultValue={roleSelectValue(u?.role)}
+                              >
+                                {roleOptionsForEditor(editorRole, u?.role ?? "member").map((option) => (
+                                  <option key={option.value} value={option.value}>
+                                    {option.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <label>
+                              Lodge
+                              <input
+                                key={u?.lodgeName ?? ""}
+                                name="lodgeName"
+                                defaultValue={u?.lodgeName ?? ""}
+                                list="lodge-name-suggestions"
+                                maxLength={40}
+                                placeholder="Short lodge name"
+                              />
+                            </label>
+                            <button type="submit">Save login</button>
+                          </form>
+                        ) : null}
                         <div className="danger-row row-actions">
                           <form action={setRosterActive}>
                             <input type="hidden" name="id" value={m.id} />

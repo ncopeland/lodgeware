@@ -194,7 +194,7 @@ LodgeWare does not call a maps or geocoding API and does not need a maps key. Ad
 
 ### Other optional settings
 
-OIDC (Authentik or another provider) uses `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, and `ADMIN_EMAILS`. Leave them blank for email-and-password sign-in. See `apps/web/.env.example`.
+OIDC (Authentik or another provider) uses `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, and `ADMIN_EMAILS`. Leave them blank for email-and-password sign-in. Optional role groups are listed on `authentikGroups` in the tenant file; see `apps/web/tenants/README.md`. See `apps/web/.env.example`.
 
 `RESERVED_SLUGS` is a comma-separated list of tenant slugs that the seed script must refuse to touch. It defaults to empty.
 

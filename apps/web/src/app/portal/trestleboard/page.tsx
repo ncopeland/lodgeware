@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getLodge } from "@/lib/tenant";
-import { canPostAnnouncements } from "@/lib/roles";
+import { canModerateAsWmOrAdmin, canPostAnnouncements } from "@/lib/roles";
 import { createAnnouncement, updateAnnouncement, deleteAnnouncement } from "@/lib/actions";
 import { requireModule } from "@/lib/modules";
 
@@ -41,7 +41,7 @@ export default async function TrestleboardPage({
           if (p.id !== editId) return false;
           if (!me) return false;
           return (
-            p.authorId === me.id || me.role === "admin" || me.role === "wm"
+            p.authorId === me.id || canModerateAsWmOrAdmin(me.role)
           );
         })
       : undefined;
@@ -115,9 +115,7 @@ export default async function TrestleboardPage({
           const canEditThis =
             !!me &&
             canPost &&
-            (p.authorId === me.id ||
-              me.role === "admin" ||
-              me.role === "wm");
+            (p.authorId === me.id || canModerateAsWmOrAdmin(me.role));
           return (
             <article className="card" key={p.id}>
               {p.pinned && <span className="badge">Pinned</span>}

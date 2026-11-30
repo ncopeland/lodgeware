@@ -95,7 +95,9 @@ describe("chat delete permission", () => {
     const msg = { authorId: "Bro@Example.org" };
     assert.equal(canDeleteChatMessage({ email: "bro@example.org", role: "member" }, msg), true);
     assert.equal(canDeleteChatMessage({ email: "other@example.org", role: "wm" }, msg), false);
+    assert.equal(canDeleteChatMessage({ email: "other@example.org", role: "WM" }, msg), false);
     assert.equal(canDeleteChatMessage({ email: "other@example.org", role: "admin" }, msg), true);
+    assert.equal(canDeleteChatMessage({ email: "other@example.org", role: "WEBM" }, msg), true);
     assert.equal(canDeleteChatMessage({ email: null, role: "member" }, { authorId: null }), false);
   });
 });

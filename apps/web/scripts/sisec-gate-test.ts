@@ -14,11 +14,12 @@ import {
 } from "../src/lib/sisec";
 import type { OfficerContext } from "../src/lib/officer-auth";
 import { applyPageUpdate } from "../src/lib/public-content";
+import { OFFICER_LOOKUP_ROLES } from "../src/lib/roles";
 
 async function main() {
   const lodge = await getLodge();
   const officerUser = await prisma.user.findFirst({
-    where: { lodgeId: lodge.id, role: { in: ["admin", "officer", "wm", "secretary"] }, active: true },
+    where: { lodgeId: lodge.id, role: { in: [...OFFICER_LOOKUP_ROLES] }, active: true },
   });
   if (!officerUser) throw new Error("No officer user in this lodge to test with");
   const ctx: OfficerContext = {
