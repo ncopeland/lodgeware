@@ -46,6 +46,8 @@ model Lodge {
   moduleChat         Boolean @default(true)
   moduleStripe        Boolean @default(false)
   moduleAiAssistant   Boolean @default(false)
+  /// Web Push. Off unless the lodge opts in. Also requires lodge-owned VAPID keys.
+  modulePush          Boolean @default(false)
 
   // Dual-mode SoT: when grandviewEnabled, GV owns configured scopes; local rows are cache.
   // dues + pipeline + chat are ALWAYS lodge-owned (never GV SoT).
@@ -85,6 +87,8 @@ model Lodge {
   chatChannels  ChatChannel[]
   chatMessages  ChatMessage[]
   chatReads     ChatChannelRead[]
+  pushSubscriptions PushSubscription[]
+  pushDeliveries    PushDelivery[]
 }
 
 model User {
@@ -106,6 +110,7 @@ model User {
   events        Event[]
   minutes       MinutesDoc[]
   documents     LodgeDocument[]
+  pushSubscriptions PushSubscription[]
 
   @@unique([lodgeId, email])
 }
@@ -163,9 +168,50 @@ model Event {
 
   lodge  Lodge @relation(fields: [lodgeId], references: [id], onDelete: Cascade)
   author User? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  pushDeliveries PushDelivery[]
 
   @@index([lodgeId, startsAt])
   @@index([lodgeId, isPublic, startsAt])
+}
+
+/// One browser push subscription for a signed-in member. Endpoint is unique.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  lodgeId   String
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lodge Lodge @relation(fields: [lodgeId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([lodgeId, userId])
+}
+
+/// Claim row so a meeting notice or reminder is sent at most once per fingerprint.
+model PushDelivery {
+  id          String    @id @default(cuid())
+  lodgeId     String
+  eventId     String
+  /// meeting_created | meeting_updated | meeting_reminder
+  kind        String
+  fingerprint String
+  /// Real start instant this notice was about. Null for Date TBD.
+  startsAt    DateTime?
+  /// claimed | sent
+  status      String    @default("claimed")
+  claimedAt   DateTime  @default(now())
+  sentAt      DateTime?
+
+  lodge Lodge @relation(fields: [lodgeId], references: [id], onDelete: Cascade)
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([lodgeId, eventId, kind, fingerprint])
+  @@index([lodgeId, eventId, status])
 }
 
 model MinutesDoc {

@@ -16,7 +16,7 @@ Copy `tenants/example.json` to `tenants/<slug>.json` (and into the data director
 
 - `slug`, `name`, `number`, `city`, `state`, `timezone`
 - Address, mailing address, contact (keep `contact.public` false unless the lodge wants phone and email on the public site)
-- `modules` — turn off anything the lodge does not use. Leave `stripe` and `ai_assistant` off unless they have been opted in and keys exist
+- `modules` — turn off anything the lodge does not use. Leave `stripe`, `ai_assistant`, and `push` off unless they have been opted in and keys exist
 - `affiliation` / `style` — set in the first-time wizard at `/setup` or later under Website settings. The jurisdiction registry then fills Grand Lodge name, website, and — for Iowa — petition wording from the lodge state. See `docs/jurisdictions.md`
 
 Optional: `branding.mark` is a site-relative path to the lodge's own emblem (for example an uploaded `/api/media/site/logo.png`). When it is omitted, the default emblem-free LodgeWare mark is shown. LodgeWare does not ship a Masonic emblem.

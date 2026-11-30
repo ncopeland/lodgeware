@@ -78,7 +78,7 @@ export default async function CalendarPage() {
         </form>
       )}
       {events.map((e) => (
-        <div key={e.id} className="card" style={{ margin: "1rem 0" }}>
+        <div key={e.id} id={`event-${e.id}`} className="card" style={{ margin: "1rem 0" }}>
           {canEdit ? (
             <>
               <form className="stack" action={savePublicEvent}>

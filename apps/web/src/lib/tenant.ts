@@ -32,6 +32,8 @@ export type LodgeModuleFlags = {
   stripe: boolean;
   /** Officer-only Super Intelligent Secretary (SISec). */
   ai_assistant: boolean;
+  /** Web Push for members. Off unless the lodge opts in and sets its own VAPID keys. */
+  push: boolean;
 };
 
 export type TenantConfig = {
@@ -135,6 +137,7 @@ const DEFAULT_MODULES: LodgeModuleFlags = {
   chat: true,
   stripe: false,
   ai_assistant: false,
+  push: false,
 };
 
 function normalizeModules(raw: Partial<LodgeModuleFlags> | undefined): LodgeModuleFlags {
@@ -143,6 +146,7 @@ function normalizeModules(raw: Partial<LodgeModuleFlags> | undefined): LodgeModu
     ...(raw ?? {}),
     stripe: raw?.stripe ?? false,
     ai_assistant: raw?.ai_assistant ?? false,
+    push: raw?.push === true,
   };
 }
 
@@ -253,6 +257,10 @@ export function getModules(lodge?: { [k: string]: unknown } | null): LodgeModule
     chat: flag(fromFile.chat, "moduleChat"),
     stripe: flag(fromFile.stripe, "moduleStripe"),
     ai_assistant: flag(fromFile.ai_assistant, "moduleAiAssistant"),
+    // Either the tenant file or the Lodge.modulePush column turns push on.
+    // The column defaults to false, so editing tenant.json is enough on an
+    // already-seeded lodge. Both stay off unless the lodge opts in.
+    push: fromFile.push === true || flag(false, "modulePush"),
   };
 }
 

@@ -1,6 +1,7 @@
 /* LodgeWare SW — network-first for pages so deploys show up without hard refresh.
-   Offline fallback only. Hashed /_next/static assets stay cache-first. */
-const CACHE = "lodgeware-v2";
+   Offline fallback only. Hashed /_next/static assets stay cache-first.
+   Web Push display and notification clicks open a same-origin members path. */
+const CACHE = "lodgeware-v3";
 const OFFLINE = ["/", "/install", "/manifest.webmanifest", "/icon-192.png"];
 
 self.addEventListener("install", (event) => {
@@ -77,5 +78,55 @@ self.addEventListener("fetch", (event) => {
       .catch(() =>
         caches.match(req).then((r) => r || caches.match("/") || Response.error()),
       ),
+  );
+});
+
+function notificationUrl(raw) {
+  if (typeof raw !== "string" || !raw.startsWith("/") || raw.startsWith("//")) return "/portal";
+  return raw;
+}
+
+self.addEventListener("push", (event) => {
+  let data = { title: "LodgeWare", body: "", url: "/portal" };
+  try {
+    if (event.data) {
+      const parsed = event.data.json();
+      if (parsed && typeof parsed === "object") data = { ...data, ...parsed };
+    }
+  } catch {
+    try {
+      const text = event.data && event.data.text();
+      if (text) data.body = text;
+    } catch {
+      /* ignore */
+    }
+  }
+  const title = typeof data.title === "string" && data.title ? data.title : "LodgeWare";
+  const body = typeof data.body === "string" ? data.body : "";
+  const url = notificationUrl(data.url);
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: "/icon-192.png",
+      badge: "/icon-32.png",
+      data: { url },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = notificationUrl(event.notification.data && event.notification.data.url);
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if (client.url && "focus" in client) {
+          client.focus();
+          if ("navigate" in client) return client.navigate(url);
+          return;
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(url);
+    }),
   );
 });

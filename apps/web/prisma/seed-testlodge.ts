@@ -77,6 +77,7 @@ export async function seedTestLodge() {
       moduleChat: t.modules.chat ?? true,
       moduleStripe: t.modules.stripe ?? false,
       moduleAiAssistant: t.modules.ai_assistant ?? false,
+      modulePush: t.modules.push ?? false,
       annualDuesCents: 1000,
     },
     update: {
@@ -99,6 +100,7 @@ export async function seedTestLodge() {
       email: t.contact.email,
       moduleStripe: t.modules.stripe ?? false,
       moduleAiAssistant: t.modules.ai_assistant ?? false,
+      modulePush: t.modules.push ?? false,
     },
   });
 

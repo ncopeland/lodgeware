@@ -2,6 +2,13 @@
 
 LodgeWare versions follow [semver](https://semver.org). Each production host can run one versioned codebase; per-lodge state (tenant file, `.env`, database, uploads) lives in a data directory and is not replaced by an upgrade.
 
+## Unreleased
+
+- Optional Web Push (`modules.push`), off by default. A lodge turns it on in `tenant.json` and sets its own VAPID keys (`WEB_PUSH_VAPID_PUBLIC_KEY`, `WEB_PUSH_VAPID_PRIVATE_KEY`, optional `WEB_PUSH_VAPID_SUBJECT`). There is no shared push service. If the subject is omitted, LodgeWare uses the origin of `SITE_URL` or `NEXTAUTH_URL`. Signed-in members can enable or disable alerts on a device from the portal notifications page. A self-test goes only to that member.
+- Meeting notices for members who opted in: a reminder before `startsAt` (default 24 hours, lodge timezone), and a notice when an officer creates or changes a meeting’s title, time, or location. Date TBD events are not reminded as if they had a time. Closed events are included; the public site is not. The running process checks for due reminders about every 5 minutes (Docker and each systemd instance). A database claim prevents a second send of the same reminder. Set `WEB_PUSH_SCHEDULER=external` to run `apps/web/scripts/push-reminders.ts` on your own timer instead.
+- Trestleboard push: a new announcement notifies opted-in members. A delivery failure does not fail the save.
+- Migration `20261130010000_web_push`: additive `Lodge.modulePush` (default false) plus `PushSubscription` and `PushDelivery`.
+
 ## v0.8.2 — 2026-11-28
 
 - Security: unauthenticated requests to the members portal, `/setup`, `/admin`, `/api/portal`, and `/api/push` are rejected in middleware before any protected page or API handler runs. Signed-out visitors are redirected to sign in; members APIs return 401. The gate covers plain requests, RSC (`RSC: 1`), and prefetch (`?_rsc=`), so a 307 no longer includes portal page content in the body. Layouts and pages keep their session checks.

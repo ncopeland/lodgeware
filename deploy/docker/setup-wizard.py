@@ -101,7 +101,7 @@ def write_tenant(data: Path, values: dict) -> None:
         "modules": {
             "trestleboard": True, "calendar": True, "minutes": True, "officers": True,
             "roster": True, "dues": True, "pipeline": True, "tasks": True, "chat": True,
-            "stripe": False, "ai_assistant": False,
+            "stripe": False, "ai_assistant": False, "push": False,
         },
         "integrations": {"grandview": {"enabled": False, "host": "", "ouId": "", "scopes": [],
             "allowLocalHandoffNotes": True, "allowLocalOnlyEvents": True, "notes": ""}},

@@ -297,6 +297,31 @@ form.stack button, .btn-submit {
   border: 0; border-radius: 999px; padding: 0.85rem 1.15rem; min-height: var(--tap);
   cursor: pointer; width: fit-content;
 }
+.push-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 0.85rem;
+}
+.push-actions .btn-submit {
+  width: 100%;
+  min-height: var(--tap);
+  font-size: 1.05rem;
+}
+a.btn-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  width: 100%;
+  box-sizing: border-box;
+}
+@media (min-width: 861px) {
+  .push-actions { flex-direction: row; flex-wrap: wrap; }
+  .push-actions .btn-submit,
+  a.push-install-link { width: auto; flex: 1 1 12rem; }
+}
+.portal-main .card[id^="event-"] { scroll-margin-top: 5.5rem; }
 form.stack .check-row {
   display: grid !important;
   grid-template-columns: auto 1fr;

@@ -184,9 +184,51 @@ The site key is passed into the form at run time, so a pre-built image can use y
 
 See [integrations-grandview.md](integrations-grandview.md). If the key is missing, Grand View sync stays off and local records remain the source of truth.
 
-### Web Push (not in this release)
+### Optional: Web Push
 
-The installable web app does not yet send push notifications. When that ships, it will use lodge-generated VAPID keys (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`). There will be no shared push service. You can already reserve those names in `.env` if you like; they have no effect in v0.8.2. A future build will use a command such as `npx web-push generate-vapid-keys`.
+Push stays off until the lodge opts in **and** sets its own VAPID keys. There is no shared push service. Sample tenants `example` and `testlodge` leave it off.
+
+1. In the lodge’s `tenant.json` (the copy in the data directory), set `"push": true` inside `modules`. The `Lodge.modulePush` column also turns it on; both default to false. Setting the tenant flag is enough.
+2. Generate a key pair and put it in `.env`. From `apps/web` (the `web-push` package is already a dependency):
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+| Variable | What it does |
+| --- | --- |
+| `WEB_PUSH_VAPID_PUBLIC_KEY` | Public key from the command above. The browser uses this to subscribe. |
+| `WEB_PUSH_VAPID_PRIVATE_KEY` | Private key. Keep it in `.env` only. Lodge exports strip it. |
+| `WEB_PUSH_VAPID_SUBJECT` | Optional `mailto:` address or `https://` origin. If omitted, LodgeWare uses the origin of `SITE_URL` or `NEXTAUTH_URL`. |
+| `WEB_PUSH_REMINDER_LEAD_HOURS` | How long before a meeting to send one reminder. Default `24`. Allowed range is 1–168. |
+| `WEB_PUSH_SCHEDULER` | `inline` (default), `external`, or `off`. |
+
+Names reserved in older notes (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`) are still read when the `WEB_PUSH_` names are empty.
+
+Restart the container or the systemd unit after changing `.env`. If the module is on but the keys or a subject are missing, members see that delivery is not configured and nothing is sent. The rest of the site keeps working.
+
+Signed-in members turn alerts on or off for the device they are using at `/portal/notifications` (also linked from Install and More). A test notice goes only to that member. On iPhone, install the site from Safari and open it from the home screen (iOS 16.4 or later) before enabling alerts.
+
+What gets sent, only to members who opted in on that device:
+
+- A reminder before a meeting that has a real start time. The time in the notice is the lodge timezone. Date TBD events are not reminded.
+- A notice when an officer adds a meeting, or changes its title, time, or location.
+- A notice when a new trestleboard announcement is posted. A push failure does not undo the save.
+
+Tapping the notice opens the members calendar (or the trestleboard), not the public calendar. Closed events are included for members. The public site is not notified.
+
+**Reminders in Docker and on a multi-instance host.** Each lodge runs as its own process with its own database (one Compose service, or one systemd unit per lodge). That process checks for due reminders about every 5 minutes. A row in `PushDelivery` claims the reminder, so a second tick or a second process using the same database does not send it again. A meeting that was just created or changed inside the lead window does not also get a reminder.
+
+To run the check outside the web process, set `WEB_PUSH_SCHEDULER=external` and schedule:
+
+```bash
+cd /opt/lodgeware/apps/web
+npx tsx scripts/push-reminders.ts
+```
+
+The script prints counts only. An example systemd timer is `deploy/examples/lodgeware-push-reminders.timer.example`. `WEB_PUSH_SCHEDULER=off` disables reminders. Create and change notices still send when the module and keys are on.
+
+**Cost:** none from LodgeWare. The browser vendor delivers the notification. You do not sign up for a push account.
 
 ### Maps
 
@@ -339,6 +381,8 @@ If you also need the data from before the upgrade, restore the volume backup as 
 **SISec says there is no API key.** Add `AI_API_KEY` (or `XAI_API_KEY`) to `.env`, keep `modules.ai_assistant` on, and recreate the container (`docker compose up -d`). LodgeWare will not use a shared key.
 
 **Pay Now is missing or shows an unconfigured message.** Confirm `modules.stripe` and `payments.enabled` in `tenant.json`, and that `STRIPE_SECRET_KEY` is set in the environment the container actually has (`docker compose exec lodgeware sh -c 'test -n "$STRIPE_SECRET_KEY" && echo set'` — this prints `set` or nothing, never the key).
+
+**Notifications say delivery is not configured.** Set `modules.push` to true and set `WEB_PUSH_VAPID_PUBLIC_KEY` and `WEB_PUSH_VAPID_PRIVATE_KEY`, then recreate the container. Confirm the private key is present without printing it: `docker compose exec lodgeware sh -c 'test -n "$WEB_PUSH_VAPID_PRIVATE_KEY" && echo set'`. The subject can be omitted when `SITE_URL` or `NEXTAUTH_URL` is an http(s) URL.
 
 **HTTPS certificates fail with Caddy.** The hostname must already point at this machine, and ports 80 and 443 must be reachable from the internet. Check DNS with `dig +short lodge.example.com`.
 

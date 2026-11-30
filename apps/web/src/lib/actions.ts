@@ -22,6 +22,7 @@ import {
 import { getIntegrations } from "@/lib/tenant";
 import { canLocallyEdit } from "@/lib/source-of-truth";
 import { ensureDefaultChatChannels } from "@/lib/chat";
+import { queueAnnouncementPush, queueMeetingPush } from "@/lib/push-queue";
 import { writeFile, mkdir } from "fs/promises";
 import path from "path";
 
@@ -55,6 +56,7 @@ export async function createAnnouncement(formData: FormData) {
       pinned,
     },
   });
+  queueAnnouncementPush({ lodgeId: lodge.id, title });
   revalidatePath("/portal/trestleboard");
   revalidatePath("/portal");
 }
@@ -146,7 +148,7 @@ export async function createEvent(formData: FormData) {
     },
   });
 
-  await prisma.event.create({
+  const created = await prisma.event.create({
     data: {
       lodgeId: lodge.id,
       authorId: author?.id,
@@ -156,6 +158,20 @@ export async function createEvent(formData: FormData) {
       description,
       location,
       isPublic: String(formData.get("isPublic") || "") === "on",
+    },
+  });
+  queueMeetingPush({
+    lodgeId: lodge.id,
+    kind: "created",
+    before: null,
+    after: {
+      id: created.id,
+      title: created.title,
+      kind: created.kind,
+      startsAt: created.startsAt,
+      location: created.location,
+      isPublic: created.isPublic,
+      dateTbd: created.dateTbd,
     },
   });
   revalidatePath("/portal/calendar");

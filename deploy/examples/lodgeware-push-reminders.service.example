@@ -1,0 +1,14 @@
+[Unit]
+Description=LodgeWare meeting reminder pass (optional)
+After=network.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/lodgeware/apps/web
+Environment=WEB_PUSH_SCHEDULER=external
+EnvironmentFile=/opt/lodgeware/data/example/.env
+Environment=LODGEWARE_DATA=/opt/lodgeware/data/example
+Environment=LODGEWARE_ROOT=/opt/lodgeware
+Environment=TENANT_FILE=/opt/lodgeware/data/example/tenant.json
+ExecStart=/usr/bin/npx tsx scripts/push-reminders.ts
+Nice=10

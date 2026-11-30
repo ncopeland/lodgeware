@@ -18,9 +18,9 @@ LodgeWare is a lodge-scoped ops platform: public brochure site, member trestlebo
 
 ## Modules (feature flags)
 
-`trestleboard` · `calendar` · `minutes` · `officers` · `roster` · `dues` · `pipeline` · `tasks` · `chat` · `stripe`
+`trestleboard` · `calendar` · `minutes` · `officers` · `roster` · `dues` · `pipeline` · `tasks` · `chat` · `stripe` · `ai_assistant` · `push`
 
-Flags live in `tenants/<slug>.json` and on the `Lodge` row. The UI hides routes when a flag is off. `stripe` is off unless a lodge has its own Stripe account and opts in.
+Flags live in `tenants/<slug>.json` and on the `Lodge` row. The UI hides routes when a flag is off. `stripe`, `ai_assistant`, and `push` stay off unless a lodge opts in and supplies its own keys. Web Push uses lodge-generated VAPID keys and does not use a shared push service.
 
 ## Not included
 
