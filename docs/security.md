@@ -17,6 +17,7 @@ Code is built once per version into `$LODGEWARE_RELEASES/<tag>` (default `/opt/l
 - Stripe keys, if used, are lodge-owned and named only as environment variable *names* in the tenant file
 - AI keys (`AI_API_KEY` or `XAI_API_KEY`) are optional, lodge-owned, and only used when `modules.ai_assistant` is on. There is no shared key or proxy.
 - SMTP credentials, Stripe keys, Turnstile keys, and Grand View keys are likewise optional and lodge-owned. Missing keys disable that feature instead of crashing the site.
+- Web Push VAPID keys are optional and lodge-owned. Push stays off unless `modules.push` is on and `WEB_PUSH_VAPID_PUBLIC_KEY` / `WEB_PUSH_VAPID_PRIVATE_KEY` are set. Endpoints, keys, and subscription secrets are not written to logs. The private key is stripped from lodge exports.
 
 ## Upgrades
 

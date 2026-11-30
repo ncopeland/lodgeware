@@ -273,6 +273,7 @@ tenant = {
     "chat": True,
     "stripe": False,
     "ai_assistant": False,
+    "push": False,
   },
   "integrations": {
     "grandview": {
@@ -663,5 +664,5 @@ echo "  admin file:  $ADMIN_FILE (mode 600; password not printed)"
 if [ -n "$BASIC_AUTH_USER" ]; then
   echo "  basic-auth:  $BASIC_FILE (mode 600; password not printed)"
 fi
-echo "  modules:     stripe=off ai_assistant=off (no keys issued)"
+echo "  modules:     stripe=off ai_assistant=off push=off (no keys issued)"
 echo "  secrets:     unique NEXTAUTH_SECRET; check-secrets passed"

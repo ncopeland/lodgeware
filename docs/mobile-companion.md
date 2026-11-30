@@ -6,6 +6,7 @@
 - **Portal bottom tabs**: Home · Board · Cal · Dues · More
 - **PWA**: `manifest.webmanifest` + service worker → Add to Home Screen
 - Install guide: `/install`
+- **Web Push** (optional, off by default): meeting reminders and trestleboard notices for a signed-in member who enables them on that device. Requires lodge-generated VAPID keys. See `docs/self-hosting.md`.
 
 ## Next (native companion)
 

@@ -7,6 +7,8 @@ import path from "path";
 import { randomBytes } from "crypto";
 import { prisma } from "@/lib/db";
 import { logContentChange, type ContentLogSource } from "@/lib/content-log";
+import { queueMeetingPush } from "@/lib/push-queue";
+import type { MeetingSnapshot } from "@/lib/meeting-push";
 import type { OfficerContext } from "@/lib/officer-auth";
 import {
   ATTR_MAX,
@@ -410,6 +412,12 @@ export async function applyEventCreate(
     after,
     source,
   });
+  queueMeetingPush({
+    lodgeId: ctx.lodgeId,
+    kind: "created",
+    before: null,
+    after: eventSnapshot(row),
+  });
   return row;
 }
 
@@ -434,7 +442,33 @@ export async function applyEventUpdate(
     after: preview.after,
     source,
   });
+  queueMeetingPush({
+    lodgeId: ctx.lodgeId,
+    kind: "updated",
+    before: preview.before ? eventSnapshot({ ...preview.before, id: row.id }) : null,
+    after: eventSnapshot(row),
+  });
   return row;
+}
+
+function eventSnapshot(row: {
+  id: string;
+  title: string;
+  kind: string;
+  startsAt: Date;
+  location: string | null;
+  isPublic: boolean;
+  dateTbd: boolean;
+}): MeetingSnapshot {
+  return {
+    id: row.id,
+    title: row.title,
+    kind: row.kind,
+    startsAt: row.startsAt,
+    location: row.location,
+    isPublic: row.isPublic,
+    dateTbd: row.dateTbd,
+  };
 }
 
 export async function applyEventDelete(

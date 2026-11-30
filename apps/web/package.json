@@ -15,7 +15,7 @@
     "lodge:export": "tsx scripts/lodge-export.ts",
     "lodge:import": "tsx scripts/lodge-import.ts",
     "db:migrate": "prisma migrate deploy",
-    "test": "tsx --test tests/roles.test.ts tests/portal-auth-gate.test.ts tests/auth-rate-limit.test.ts tests/gallery-albums.test.ts tests/public-home-links.test.ts tests/nav-active.test.ts tests/petition-fee-help.test.ts && tsx --test tests/lodge-scope.test.ts && tsx --test tests/sisec-preview.test.ts && tsx --test tests/lodge-archive.test.ts && tsx --test tests/gallery-query.test.ts && tsx --test tests/tenant-defaults-audit.test.ts && tsx --test tests/jurisdiction-registry.test.ts && tsx --test tests/fill-petition-pdf.test.ts && tsx --test tests/page-draft.test.ts && tsx --test tests/site-settings.test.ts && tsx --test tests/home-officers-list.test.ts && tsx --test tests/records.test.ts && tsx --test tests/stage3.test.ts && tsx --test tests/ai-provider.test.ts tests/mail-transport.test.ts tests/turnstile.test.ts",
+    "test": "tsx --test tests/roles.test.ts tests/portal-auth-gate.test.ts tests/auth-rate-limit.test.ts tests/gallery-albums.test.ts tests/public-home-links.test.ts tests/nav-active.test.ts tests/petition-fee-help.test.ts && tsx --test tests/lodge-scope.test.ts && tsx --test tests/sisec-preview.test.ts && tsx --test tests/lodge-archive.test.ts && tsx --test tests/gallery-query.test.ts && tsx --test tests/tenant-defaults-audit.test.ts && tsx --test tests/jurisdiction-registry.test.ts && tsx --test tests/fill-petition-pdf.test.ts && tsx --test tests/page-draft.test.ts && tsx --test tests/site-settings.test.ts && tsx --test tests/home-officers-list.test.ts && tsx --test tests/records.test.ts && tsx --test tests/stage3.test.ts && tsx --test tests/ai-provider.test.ts tests/mail-transport.test.ts tests/turnstile.test.ts && tsx --test tests/push.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -29,6 +29,7 @@
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "stripe": "^17.7.0",
+    "web-push": "^3.6.7",
     "zod": "^4.6.5"
   },
   "devDependencies": {
@@ -37,6 +38,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/web-push": "^3.6.4",
     "eslint": "^9",
     "eslint-config-next": "15.5.29",
     "prisma": "^6.19.0",
@@ -48,7 +50,7 @@
     "seed": "tsx prisma/seed.ts"
   },
   "license": "GPL-2.0-or-later",
-  "description": "LodgeWare web app \u2014 public lodge website and members portal.",
+  "description": "LodgeWare web app — public lodge website and members portal.",
   "overrides": {
     "postcss": "8.5.34",
     "deepmerge-ts": "8.0.2",

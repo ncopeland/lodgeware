@@ -34,8 +34,9 @@ Features that talk to a third party stay off until you add *your* key or account
 - Outbound email (contact form, petition notice, password reset) through your SMTP account, or a local sendmail-compatible program
 - Cloudflare Turnstile on public forms
 - Grand View integration when the lodge has API access (the client is ready; live access depends on the vendor)
+- Web Push for signed-in members (`modules.push`), using VAPID keys the lodge generates itself. There is no shared push service. Members can turn on meeting reminders and trestleboard notices for a device. See [docs/self-hosting.md](docs/self-hosting.md).
 
-Each lodge also turns feature modules on or off in its tenant file. Maps are not a third-party service: addresses are shown as text, and state is inferred from ZIP prefixes offline. Web Push is not shipped in this release; when it is, it will also use keys you generate (VAPID).
+Each lodge also turns feature modules on or off in its tenant file. Maps are not a third-party service: addresses are shown as text, and state is inferred from ZIP prefixes offline.
 
 ## Quick start
 
@@ -112,13 +113,13 @@ Important fields:
 
 - Identity and branding, meeting time, address, mailing address
 - `branding.mark` — optional site-relative path to the lodge’s own logo. When omitted, the default LodgeWare mark is used
-- `modules` — `trestleboard`, `calendar`, `minutes`, `officers`, `roster`, `dues`, `pipeline`, `tasks`, `chat`, `stripe`, `ai_assistant`
+- `modules` — `trestleboard`, `calendar`, `minutes`, `officers`, `roster`, `dues`, `pipeline`, `tasks`, `chat`, `stripe`, `ai_assistant`, `push`
 - `petition` — PDF and/or online form; `feeCheckout` stays off unless Stripe is on
 - `payments` — provider env *names* only, never the keys themselves
 - `integrations.grandview` — off by default
 - `contact.public` — when false, phone and email stay off the public pages
 
-`modules.stripe` and `modules.ai_assistant` stay off unless the lodge opts in and supplies its own keys. See [docs/self-hosting.md](docs/self-hosting.md) and [docs/payments.md](docs/payments.md).
+`modules.stripe`, `modules.ai_assistant`, and `modules.push` stay off unless the lodge opts in and supplies its own keys. Web Push needs a VAPID key pair from `npx web-push generate-vapid-keys` (run it in `apps/web`). Set `WEB_PUSH_VAPID_PUBLIC_KEY` and `WEB_PUSH_VAPID_PRIVATE_KEY`. `WEB_PUSH_VAPID_SUBJECT` is optional; when it is omitted, LodgeWare uses the origin of `SITE_URL` or `NEXTAUTH_URL`. See [docs/self-hosting.md](docs/self-hosting.md) and [docs/payments.md](docs/payments.md).
 
 ## Upgrading
 

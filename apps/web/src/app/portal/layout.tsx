@@ -44,6 +44,7 @@ export default async function PortalLayout({
               <Link href="/portal/sisec">SISec</Link>
             ) : null}
             {modules.roster ? <Link href="/portal/roster">Roster</Link> : null}
+            {modules.push ? <Link href="/portal/notifications">Notifications</Link> : null}
             <Link href="/install">Install app</Link>
             <Link href="/api/auth/signout">Sign out</Link>
             <Link href="/" className="muted">

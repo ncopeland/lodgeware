@@ -23,6 +23,7 @@ export default async function PortalMorePage() {
     { href: "/portal/officers", title: "Officers", hint: "Line & succession", show: modules.officers },
     { href: "/portal/roster", title: "Roster", hint: "Brothers contact list", show: modules.roster },
     { href: "/portal/dues", title: "Dues", hint: "Charges, payments, remittances", show: modules.dues },
+    { href: "/portal/notifications", title: "Notifications", hint: "Meetings and announcements on this device", show: modules.push },
     { href: "/install", title: "Install app", hint: "Add to home screen", show: true },
     { href: "/", title: "Public site", hint: "Brochure pages", show: true },
     { href: "/api/auth/signout", title: "Sign out", hint: "", show: true },
