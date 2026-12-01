@@ -2,6 +2,9 @@ import { prisma } from "@/lib/db";
 import { getLodge } from "@/lib/tenant";
 import type { Metadata } from "next";
 import { getPublicCopy } from "@/lib/public-copy";
+import { EditableRegion } from "@/components/EditableRegion";
+import { listOpenDrafts, pageEditState } from "@/lib/site-draft-store";
+import { creditHref } from "@/lib/site-regions";
 import {
   arrangeAlbumOptions,
   DEFAULT_PER_PAGE,
@@ -25,6 +28,9 @@ export default async function GalleryPage({
 }) {
   const lodge = await getLodge();
   const copy = getPublicCopy();
+  const edit = await pageEditState();
+  const drafts = edit.canEdit ? await listOpenDrafts(lodge.id) : [];
+  const draftByRegion = new Map(drafts.map((draft) => [draft.regionKey, draft]));
   const query = parseGalleryQuery((await searchParams) || {});
 
   const grouped = await prisma.galleryItem.groupBy({
@@ -165,15 +171,12 @@ export default async function GalleryPage({
               />
             </a>
             <figcaption>
-              <strong>{item.title}</strong>
-              <br />
-              {item.caption}
-              {item.attribution && (
-                <>
-                  <br />
-                  <span className="tiny muted">{item.attribution}</span>
-                </>
-              )}
+              <GalleryFigure
+                item={item}
+                canEdit={edit.mode === "edit"}
+                preview={edit.mode === "preview"}
+                draft={draftByRegion.get(`gallery:${item.id}`) ?? null}
+              />
             </figcaption>
           </figure>
         ))}
@@ -201,6 +204,69 @@ export default async function GalleryPage({
         </p>
       ) : null}
     </div>
+  );
+}
+
+function GalleryFigure({
+  item,
+  canEdit,
+  preview,
+  draft,
+}: {
+  item: { id: string; title: string; caption: string | null; attribution: string | null };
+  canEdit: boolean;
+  preview: boolean;
+  draft: { id: string; title: string; body: string; extraJson: string } | null;
+}) {
+  let extra: { attribution?: string; pendingFile?: string } = {};
+  try {
+    extra = JSON.parse(draft?.extraJson || "{}") as { attribution?: string; pendingFile?: string };
+  } catch {
+    extra = {};
+  }
+  const title = preview && draft?.title ? draft.title : item.title;
+  const caption = preview && draft ? draft.body : item.caption;
+  const attribution = preview && extra.attribution ? extra.attribution : item.attribution;
+  const href = creditHref(attribution);
+  const source = (attribution ?? "").replace(/https?:\/\/\S+\s*$/i, "").replace(/[,\s]+$/g, "").trim();
+  return (
+    <EditableRegion
+      regionKey={`gallery:${item.id}`}
+      label="photo"
+      canEdit={canEdit}
+      kind="gallery"
+      title={draft?.title || item.title}
+      body={draft?.body ?? item.caption ?? ""}
+      baseTitle={item.title}
+      baseBody={item.caption ?? ""}
+      sourceLabel={source}
+      sourceUrl={href ?? ""}
+    >
+      <strong>{title}</strong>
+      {caption ? (
+        <>
+          <br />
+          {caption}
+        </>
+      ) : null}
+      {source ? (
+        <>
+          <br />
+          <span className="tiny muted">
+            {href ? (
+              <a href={href} target="_blank" rel="noopener noreferrer">
+                {source}
+              </a>
+            ) : (
+              source
+            )}
+          </span>
+        </>
+      ) : null}
+      {canEdit && extra.pendingFile ? (
+        <span className="tiny"> A replacement image is staged until you confirm.</span>
+      ) : null}
+    </EditableRegion>
   );
 }
 

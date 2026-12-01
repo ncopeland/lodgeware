@@ -9,6 +9,7 @@ import {
   requestPublicOrigin,
 } from "@/lib/members-auth-gate";
 import { BUILDER_ROBOTS, isSiteBuilderPath } from "@/lib/site-builder";
+import { EDIT_COOKIE } from "@/lib/site-regions";
 
 function withSecurityHeaders(res: NextResponse) {
   for (const h of SECURITY_HEADERS) {
@@ -17,8 +18,11 @@ function withSecurityHeaders(res: NextResponse) {
   return res;
 }
 
-function finish(pathname: string, res: NextResponse) {
-  if (isSiteBuilderPath(pathname)) {
+function finish(req: NextRequest, res: NextResponse) {
+  const editing =
+    req.cookies.get(EDIT_COOKIE)?.value === "edit" ||
+    req.cookies.get(EDIT_COOKIE)?.value === "preview";
+  if (isSiteBuilderPath(req.nextUrl.pathname) || editing) {
     res.headers.set("X-Robots-Tag", BUILDER_ROBOTS);
     res.headers.set("Cache-Control", "private, no-store");
   }
@@ -51,7 +55,7 @@ export async function middleware(req: NextRequest) {
     const limit = rateLimitLogin(clientIpFrom(req.headers), email);
     if (!limit.ok) {
       return finish(
-        pathname,
+        req,
         NextResponse.json(
           { error: "Too many sign-in attempts. Try again later." },
           {
@@ -66,7 +70,7 @@ export async function middleware(req: NextRequest) {
   if (isMembersPagePath(pathname) || isMembersApiPath(pathname)) {
     if (!(await hasSessionJwt(req))) {
       if (isMembersApiPath(pathname)) {
-        return finish(pathname, NextResponse.json({ error: "Unauthorized" }, { status: 401 }));
+        return finish(req, NextResponse.json({ error: "Unauthorized" }, { status: 401 }));
       }
       // Next.js middleware requires an absolute Location. Build it from the
       // configured public site URL (NEXTAUTH_URL), not the internal listen
@@ -80,11 +84,11 @@ export async function middleware(req: NextRequest) {
         requestOrigin: req.nextUrl.origin,
       });
       const location = loginRedirectLocation(pathname, req.nextUrl.searchParams, origin);
-      return finish(pathname, NextResponse.redirect(location));
+      return finish(req, NextResponse.redirect(location));
     }
   }
 
-  return finish(pathname, NextResponse.next());
+  return finish(req, NextResponse.next());
 }
 
 export const config = {

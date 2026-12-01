@@ -4,7 +4,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
 import { JoinGallery } from "@/components/JoinGallery";
+import { EditableRegion } from "@/components/EditableRegion";
 import { getPublicCopy, lodgeDisplayName } from "@/lib/public-copy";
+import { getOpenDraft, pageEditState } from "@/lib/site-draft-store";
 
 export const metadata: Metadata = { title: "What is Masonry?" };
 export const dynamic = "force-dynamic";
@@ -21,11 +23,26 @@ export default async function WhatIsPage() {
       lodgeId_slug: { lodgeId: lodge.id, slug: "what-is-masonry" },
     },
   });
+  const edit = await pageEditState();
+  const draft = edit.canEdit ? await getOpenDraft(lodge.id, "page:what-is-masonry") : null;
+  const title = edit.mode === "preview" && draft?.title ? draft.title : (page?.title ?? "What is Masonry?");
+  const body = edit.mode === "preview" && draft ? draft.body : (page?.body ?? "");
 
   return (
     <div className="wrap section">
-      <h1>{page?.title ?? "What is Masonry?"}</h1>
-      {page?.body ? <SafeMarkdown source={page.body} /> : null}
+      <EditableRegion
+        regionKey="page:what-is-masonry"
+        label="What is Masonry"
+        canEdit={edit.mode === "edit"}
+        kind="page"
+        title={draft?.title || page?.title || "What is Masonry?"}
+        body={draft?.body ?? page?.body ?? ""}
+        baseTitle={page?.title ?? "What is Masonry?"}
+        baseBody={page?.body ?? ""}
+      >
+        <h1>{title}</h1>
+        {body ? <SafeMarkdown source={body} /> : null}
+      </EditableRegion>
       <JoinGallery tiles={MASONRY_TILES} />
       <p className="muted" style={{ marginTop: "1.5rem" }}>
         Ready to take the next step?{" "}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteBuilder, type BuilderPageModel } from "@/components/SiteBuilder";
+import { RegionConfirmList } from "@/components/RegionConfirm";
 import { PortalFlash } from "@/components/PortalFlash";
 import { prisma } from "@/lib/db";
 import { getOfficerOrNull } from "@/lib/officer-auth";
@@ -32,6 +33,7 @@ import {
 import { saveSiteSettings } from "@/lib/site-settings-actions";
 import { SETTINGS_SECTIONS, currentValues, type LodgeSettingsRow } from "@/lib/site-settings";
 import { getLodge, getModules, loadTenantFile } from "@/lib/tenant";
+import { listOpenDrafts, listRecentRevisions } from "@/lib/site-draft-store";
 
 export const dynamic = "force-dynamic";
 
@@ -192,6 +194,19 @@ export default async function SiteBuilderPage({
       {error ? <PortalFlash kind="err">{error}</PortalFlash> : null}
       {flash.ok ? <PortalFlash kind="ok">{flash.ok}</PortalFlash> : null}
       {flash.err ? <PortalFlash kind="err">{flash.err}</PortalFlash> : null}
+      {canManageSiteSettings(officer.role) ? (
+        <RegionConfirmList
+          drafts={await listOpenDrafts(lodge.id)}
+          revisions={(await listRecentRevisions(lodge.id)).map((revision) => ({
+            id: revision.id,
+            regionKey: revision.regionKey,
+            title: revision.title,
+            body: revision.body,
+            summary: revision.summary,
+            createdAt: revision.createdAt.toISOString(),
+          }))}
+        />
+      ) : null}
       <SiteBuilder
         data={model}
         saveHome={saveSiteSettings}

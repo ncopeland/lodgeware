@@ -10,7 +10,11 @@ import {
   lodgeStyleLabel,
   safePublicImageSrc,
 } from "@/lib/public-copy";
+import { Suspense } from "react";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
+import { EditModeBar } from "@/components/EditModeBar";
+import { EditableRegion } from "@/components/EditableRegion";
+import { getOpenDraft, pageEditState } from "@/lib/site-draft-store";
 import { Providers } from "@/components/Providers";
 import { RegisterSW } from "@/components/RegisterSW";
 import { getModules } from "@/lib/tenant";
@@ -138,6 +142,21 @@ export default async function RootLayout({
     : undefined;
 
   const theme = lodge?.primaryColor ?? "#1a2744";
+  const edit = await pageEditState();
+  const headerDraft = edit.canEdit && lodge ? await getOpenDraft(lodge.id, "chrome:headerLine") : null;
+  const footerDraft = edit.canEdit && lodge ? await getOpenDraft(lodge.id, "chrome:footerLine") : null;
+  const headerText =
+    edit.mode === "preview" && headerDraft?.body
+      ? headerDraft.body
+      : tenant
+        ? defaultHeaderLine(tenant)
+        : "";
+  const footerText =
+    edit.mode === "preview" && footerDraft?.body
+      ? footerDraft.body
+      : tenant
+        ? defaultFooterLine(tenant)
+        : "";
 
   return (
     <html lang="en" className={`${dmSans.variable} ${sourceSerif.variable}`}>
@@ -161,14 +180,47 @@ export default async function RootLayout({
           <SiteHeader
             lodgeName={lodge?.name ?? tenant?.name ?? "Lodge"}
             number={lodge?.number ?? tenant?.number ?? ""}
-            headerLine={tenant ? defaultHeaderLine(tenant) : ""}
+            headerLine={headerText}
             showCalendar={modules ? modules.calendar : true}
             pages={navPages}
             markSrc={safePublicImageSrc(tenant?.branding?.mark) ?? "/brand-mark-72.webp"}
           />
+          {edit.canEdit ? (
+            <Suspense fallback={null}>
+              <EditModeBar mode={edit.mode} />
+            </Suspense>
+          ) : null}
+          {edit.mode === "edit" ? (
+            <div className="wrap">
+              <EditableRegion
+                regionKey="chrome:headerLine"
+                label="header line"
+                canEdit
+                kind="text"
+                body={headerDraft?.body ?? (tenant ? defaultHeaderLine(tenant) : "")}
+                baseBody={tenant ? defaultHeaderLine(tenant) : ""}
+              >
+                <p className="tiny muted">Header line: {tenant ? defaultHeaderLine(tenant) : ""}</p>
+              </EditableRegion>
+            </div>
+          ) : null}
           <main>{children}</main>
           <SiteFooter
-            footerLine={tenant ? defaultFooterLine(tenant) : ""}
+            footerLine={footerText}
+            footerSlot={
+              edit.mode === "edit" ? (
+                <EditableRegion
+                  regionKey="chrome:footerLine"
+                  label="footer line"
+                  canEdit
+                  kind="text"
+                  body={footerDraft?.body ?? (tenant ? defaultFooterLine(tenant) : "")}
+                  baseBody={tenant ? defaultFooterLine(tenant) : ""}
+                >
+                  <span>{tenant ? defaultFooterLine(tenant) : ""}</span>
+                </EditableRegion>
+              ) : undefined
+            }
             jurisdictionUrl={copy.jurisdictionUrl}
             jurisdictionLinkText={copy.jurisdictionLinkText}
             showCalendar={modules ? modules.calendar : true}

@@ -205,6 +205,7 @@ export const SECTION_FIELDS: Record<SettingsSectionId, FieldDef[]> = {
     { name: "defaultFeeDollars", label: "Petition fee (dollars)", kind: "money", help: "Filled into the printable PDF. Leave blank to leave it empty." },
     { name: "petitionFeeHelp", label: "Fee help on the petition form", kind: "textarea", rows: 4, help: "Leave blank for the standard wording." },
     { name: "petitionFeeCashNote", label: "How to pay the fee (Join page)", kind: "textarea", rows: 4, help: "Leave blank to reuse the fee help." },
+    { name: "joinDescription", label: "Join page intro", kind: "textarea", rows: 3, help: "Shown under the Join heading. Leave blank for the standard intro." },
   ],
   social: [
     { name: "facebookUrl", label: "Facebook page URL", kind: "url", help: "https://www.facebook.com/… Leave blank for no Facebook links." },
@@ -229,7 +230,7 @@ export const SECTION_FIELDS: Record<SettingsSectionId, FieldDef[]> = {
 const COPY_FIELDS: Partial<Record<SettingsSectionId, (keyof PublicCopy)[]>> = {
   contact: ["contactLead"],
   home: ["heroImageAlt", "heroImageCaption", "heroBadge", "heroLead", "heroOfficersTitle", "sinceTitle", "sinceBody"],
-  join: ["petitionFeeHelp", "petitionFeeCashNote"],
+  join: ["petitionFeeHelp", "petitionFeeCashNote", "joinDescription"],
   social: ["facebookButtonText"],
   appearance: ["headerLine", "footerLine", "titleDefault", "titleTemplate", "metaDescription"],
 };
@@ -242,6 +243,7 @@ const MULTILINE = new Set([
   "sinceBody",
   "petitionFeeHelp",
   "petitionFeeCashNote",
+  "joinDescription",
   "metaDescription",
 ]);
 

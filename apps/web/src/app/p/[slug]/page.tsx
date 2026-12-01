@@ -4,6 +4,8 @@ import { prisma } from "@/lib/db";
 import { getLodge } from "@/lib/tenant";
 import { getOfficerOrNull } from "@/lib/officer-auth";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
+import { EditableRegion } from "@/components/EditableRegion";
+import { getOpenDraft, pageEditState } from "@/lib/site-draft-store";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +32,10 @@ export default async function CustomPage({ params }: Params) {
     const officer = await getOfficerOrNull();
     if (!officer) notFound();
   }
+  const edit = await pageEditState();
+  const draft = edit.canEdit ? await getOpenDraft(page.lodgeId, `page:${page.slug}`) : null;
+  const title = edit.mode === "preview" && draft?.title ? draft.title : page.title;
+  const body = edit.mode === "preview" && draft ? draft.body : page.body;
   return (
     <div className="wrap section">
       {page.published ? null : (
@@ -37,8 +43,19 @@ export default async function CustomPage({ params }: Params) {
           This page is hidden. Only officers can see it. Show it from Website → Pages.
         </p>
       )}
-      <h1>{page.title}</h1>
-      {page.body ? <SafeMarkdown source={page.body} /> : null}
+      <EditableRegion
+        regionKey={`page:${page.slug}`}
+        label={page.title}
+        canEdit={edit.mode === "edit"}
+        kind="page"
+        title={draft?.title || page.title}
+        body={draft?.body ?? page.body}
+        baseTitle={page.title}
+        baseBody={page.body}
+      >
+        <h1>{title}</h1>
+        {body ? <SafeMarkdown source={body} /> : null}
+      </EditableRegion>
     </div>
   );
 }

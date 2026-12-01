@@ -118,6 +118,15 @@ async function applyAndPersist(
   return update;
 }
 
+/** Apply one settings section. Callers must already have checked the officer's role. */
+export async function commitSettingsSection(
+  ctx: OfficerContext,
+  section: SettingsSectionId,
+  form: { get(name: string): unknown },
+) {
+  return applyAndPersist(ctx, section, form);
+}
+
 /** One action for every settings section (hidden field "section"). */
 export async function saveSiteSettings(formData: FormData) {
   const section = String(formData.get("section") || "");

@@ -85,6 +85,8 @@ model Lodge {
   chatChannels  ChatChannel[]
   chatMessages  ChatMessage[]
   chatReads     ChatChannelRead[]
+  siteDrafts    SiteRegionDraft[]
+  siteRevisions SiteRegionRevision[]
 }
 
 model User {
@@ -570,4 +572,44 @@ model SisecPendingChange {
   lodge Lodge @relation(fields: [lodgeId], references: [id], onDelete: Cascade)
 
   @@index([lodgeId, userId, status])
+}
+
+/// Unpublished on-page edit. Public pages keep the last confirmed text.
+model SiteRegionDraft {
+  id        String   @id @default(cuid())
+  lodgeId   String
+  regionKey String
+  title     String   @default("")
+  body      String   @default("")
+  extraJson String   @default("{}")
+  /// draft | published | discarded
+  status    String   @default("draft")
+  /// editor | ai_assistant
+  source    String   @default("editor")
+  authorId  String?
+  /// Published snapshot when this draft was opened.
+  baseJson  String   @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lodge Lodge @relation(fields: [lodgeId], references: [id], onDelete: Cascade)
+
+  @@index([lodgeId, regionKey, status])
+}
+
+/// Confirmed text for one region, newest last. Revert stages an older row as a draft.
+model SiteRegionRevision {
+  id        String   @id @default(cuid())
+  lodgeId   String
+  regionKey String
+  title     String   @default("")
+  body      String   @default("")
+  extraJson String   @default("{}")
+  source    String   @default("editor")
+  summary   String   @default("")
+  createdAt DateTime @default(now())
+
+  lodge Lodge @relation(fields: [lodgeId], references: [id], onDelete: Cascade)
+
+  @@index([lodgeId, regionKey, createdAt])
 }

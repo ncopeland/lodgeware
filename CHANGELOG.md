@@ -5,6 +5,7 @@ LodgeWare versions follow [semver](https://semver.org). Each production host can
 ## Unreleased
 
 - Officers can open a point-and-click preview from Website and edit home copy, History, What is Masonry, and custom pages in place. The preview updates as they type and stays officer-only (not indexed). Nothing goes live until Save, which uses the same permission checks, sanitizing, atomic tenant write, change log, and revalidation as the form editor. Gallery, events, and the other settings stay on their current editors. This is the first slice of on-page editing, not a finished visual CMS.
+- Worshipful Master, Secretary, and admin can turn on Edit mode on the public pages. Outlined regions (home intro and badge, history box, History, What is Masonry, custom pages, visit intro, join intro, header and footer lines, and gallery captions) save as drafts. Preview shows the draft. Publish is a separate Confirm click. Each confirm keeps the previous text so it can be loaded back as a draft. Photo credits show a short description and a linked source name, not the raw address. Sections can be added, moved, and deleted inside an existing page. SISec page proposals open in the same editor as a draft.
 
 ## v0.8.2 — 2026-11-28
 

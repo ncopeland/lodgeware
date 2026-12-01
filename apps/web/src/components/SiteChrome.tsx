@@ -130,11 +130,13 @@ export function SiteHeader({
 
 export function SiteFooter({
   footerLine,
+  footerSlot,
   jurisdictionUrl,
   jurisdictionLinkText,
   showCalendar = true,
 }: {
   footerLine: string;
+  footerSlot?: ReactNode;
   jurisdictionUrl?: string;
   jurisdictionLinkText?: string;
   showCalendar?: boolean;
@@ -143,7 +145,7 @@ export function SiteFooter({
     <footer className="site-footer">
       <div className="wrap footer-inner">
         <p>
-          {footerLine}
+          {footerSlot ?? footerLine}
           {jurisdictionUrl && jurisdictionLinkText ? (
             <>
               {" "}

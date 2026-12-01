@@ -1,7 +1,9 @@
 import { getLodge } from "@/lib/tenant";
 import { getPublicCopy } from "@/lib/public-copy";
 import { ContactForm } from "@/components/ContactForm";
+import { EditableRegion } from "@/components/EditableRegion";
 import { turnstileSiteKey } from "@/lib/turnstile";
+import { getOpenDraft, pageEditState } from "@/lib/site-draft-store";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Visit & Contact" };
@@ -10,6 +12,10 @@ export const dynamic = "force-dynamic";
 export default async function VisitPage() {
   const lodge = await getLodge();
   const copy = getPublicCopy();
+  const edit = await pageEditState();
+  const draft = edit.canEdit ? await getOpenDraft(lodge.id, "visit:contactLead") : null;
+  const contactLead =
+    edit.mode === "preview" && draft ? draft.body : (copy.contactLead ?? "Use the form below to contact the lodge.");
   const mapsQuery = encodeURIComponent(
     `${lodge.street}, ${lodge.city}, ${lodge.state} ${lodge.zip}`
   );
@@ -67,10 +73,16 @@ export default async function VisitPage() {
 
         <article className="card" id="contact">
           <h2>Contact the lodge</h2>
-          <p className="muted">
-            {copy.contactLead ??
-              "Use the form below to contact the lodge."}
-          </p>
+          <EditableRegion
+            regionKey="visit:contactLead"
+            label="Visit intro"
+            canEdit={edit.mode === "edit"}
+            kind="text"
+            body={draft?.body ?? copy.contactLead ?? ""}
+            baseBody={copy.contactLead ?? ""}
+          >
+            <p className="muted">{contactLead}</p>
+          </EditableRegion>
           <ContactForm turnstileSiteKey={turnstileSiteKey() || ""} />
         </article>
       </div>

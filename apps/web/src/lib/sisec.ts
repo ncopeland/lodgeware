@@ -25,6 +25,7 @@ import {
   EVENT_TEXT_MAX,
 } from "@/lib/content-sanitize";
 import { fieldDiff } from "@/lib/text-diff";
+import { saveOpenDraft } from "@/lib/site-draft-store";
 import { getLodge, getModules, loadTenantFile } from "@/lib/tenant";
 import {
   DEFAULT_XAI_BASE,
@@ -212,6 +213,15 @@ export async function proposePageUpdate(
   body: string,
 ): Promise<SisecProposal> {
   const preview = await previewPageUpdate(ctx.lodgeId, slug, title, body);
+  await saveOpenDraft({
+    lodgeId: ctx.lodgeId,
+    regionKey: `page:${preview.slug}`,
+    title: preview.title,
+    body: preview.body,
+    source: "ai_assistant",
+    authorId: ctx.userId,
+    base: preview.before ?? { title: "", body: "" },
+  });
   return stagePending(ctx, {
     kind: "page",
     action: "update_page",
@@ -323,6 +333,10 @@ export async function confirmPending(
       String(after.body || ""),
       "ai_assistant",
     );
+    await prisma.siteRegionDraft.updateMany({
+      where: { lodgeId: ctx.lodgeId, regionKey: `page:${row.targetId}`, status: "draft" },
+      data: { status: "published" },
+    });
   } else if (row.kind === "gallery") {
     await applyGalleryUpdate(
       ctx,

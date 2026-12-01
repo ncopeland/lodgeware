@@ -5,6 +5,8 @@ import { getLodge, getPetitionConfig, loadTenantFile } from "@/lib/tenant";
 import { lodgeStripeReady } from "@/lib/payments/config";
 import { turnstileSiteKey } from "@/lib/turnstile";
 import { getPublicCopy, lodgeDisplayName } from "@/lib/public-copy";
+import { EditableRegion } from "@/components/EditableRegion";
+import { getOpenDraft, pageEditState } from "@/lib/site-draft-store";
 
 export async function generateMetadata(): Promise<Metadata> {
   const tenant = loadTenantFile();
@@ -44,10 +46,23 @@ export default async function JoinPage({
 
   const copy = getPublicCopy(tenant);
   const stripeOn = lodgeStripeReady(tenant);
+  const edit = await pageEditState();
+  const joinDraft = edit.canEdit ? await getOpenDraft(lodge.id, "join:joinDescription") : null;
+  const joinIntro = edit.mode === "preview" && joinDraft ? joinDraft.body : (copy.joinDescription ?? "");
 
   return (
     <div className="wrap section">
       <h1>Petition to join</h1>
+      <EditableRegion
+        regionKey="join:joinDescription"
+        label="join intro"
+        canEdit={edit.mode === "edit"}
+        kind="text"
+        body={joinDraft?.body ?? copy.joinDescription ?? ""}
+        baseBody={copy.joinDescription ?? ""}
+      >
+        {joinIntro ? <p>{joinIntro}</p> : null}
+      </EditableRegion>
 
       {paid === "1" && (
         <p className="flash" role="status">
