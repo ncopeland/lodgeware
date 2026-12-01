@@ -13,6 +13,7 @@ import {
 import { Suspense } from "react";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 import { EditModeBar } from "@/components/EditModeBar";
+import { DemoBanner } from "@/components/DemoBanner";
 import { EditableRegion } from "@/components/EditableRegion";
 import { getOpenDraft, pageEditState } from "@/lib/site-draft-store";
 import { Providers } from "@/components/Providers";
@@ -185,6 +186,7 @@ export default async function RootLayout({
             pages={navPages}
             markSrc={safePublicImageSrc(tenant?.branding?.mark) ?? "/brand-mark-72.webp"}
           />
+          <DemoBanner />
           {edit.canEdit ? <EditModeToggle /> : null}
           {edit.canEdit ? (
             <Suspense fallback={null}>

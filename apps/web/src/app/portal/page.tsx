@@ -2,9 +2,11 @@ import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getLodge } from "@/lib/tenant";
+import { isDemoSecretaryEmail } from "@/lib/demo-mode";
 
 export default async function PortalHome() {
   const session = await getSession();
+  const demo = isDemoSecretaryEmail(session?.user?.email);
   const lodge = await getLodge();
   const [announcements, events, minutes] = await Promise.all([
     prisma.announcement.findMany({
@@ -17,11 +19,13 @@ export default async function PortalHome() {
       orderBy: { startsAt: "asc" },
       take: 5,
     }),
-    prisma.minutesDoc.findMany({
-      where: { lodgeId: lodge.id },
-      orderBy: { meetingDate: "desc" },
-      take: 3,
-    }),
+    demo
+      ? Promise.resolve([])
+      : prisma.minutesDoc.findMany({
+          where: { lodgeId: lodge.id },
+          orderBy: { meetingDate: "desc" },
+          take: 3,
+        }),
   ]);
 
   return (
@@ -68,6 +72,7 @@ export default async function PortalHome() {
           </p>
         </section>
       </div>
+      {demo ? null : (
       <section className="card" style={{ marginTop: "1.25rem" }}>
         <h3>Recent minutes</h3>
         {minutes.length ? (
@@ -90,6 +95,7 @@ export default async function PortalHome() {
         )}
         <Link href="/portal/minutes">Minutes archive →</Link>
       </section>
+      )}
       <section className="card" style={{ marginTop: "1.25rem" }}>
         <h3>Bylaws</h3>
         <p className="muted" style={{ marginTop: 0 }}>

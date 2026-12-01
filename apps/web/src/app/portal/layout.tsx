@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getLodge, getModules } from "@/lib/tenant";
 import { isOfficer } from "@/lib/roles";
+import { demoSessionMayOpen } from "@/lib/demo-mode";
 import { PortalBottomNav } from "@/components/PortalBottomNav";
 import { ChatUnreadProvider } from "@/components/ChatUnread";
 import { PortalChatNavLink } from "@/components/PortalChatNavLink";
@@ -33,18 +34,28 @@ export default async function PortalLayout({
             {modules.trestleboard ? <Link href="/portal/trestleboard">Trestleboard</Link> : null}
             {modules.calendar ? <Link href="/portal/calendar">Calendar</Link> : null}
             {modules.tasks ? <Link href="/portal/tasks">Tasks</Link> : null}
-            {modules.chat ? <PortalChatNavLink /> : null}
-            {modules.minutes ? <Link href="/portal/minutes">Minutes</Link> : null}
+            {modules.chat && demoSessionMayOpen(session.user.email, "/portal/chat") ? <PortalChatNavLink /> : null}
+            {modules.minutes && demoSessionMayOpen(session.user.email, "/portal/minutes") ? (
+              <Link href="/portal/minutes">Minutes</Link>
+            ) : null}
             <Link href="/portal/bylaws">Bylaws</Link>
-            {modules.pipeline ? <Link href="/portal/pipeline">Pipeline</Link> : null}
-            {modules.dues ? <Link href="/portal/dues">Dues</Link> : null}
-            {modules.officers ? <Link href="/portal/officers">Officers</Link> : null}
+            {modules.pipeline && demoSessionMayOpen(session.user.email, "/portal/pipeline") ? (
+              <Link href="/portal/pipeline">Pipeline</Link>
+            ) : null}
+            {modules.dues && demoSessionMayOpen(session.user.email, "/portal/dues") ? <Link href="/portal/dues">Dues</Link> : null}
+            {modules.officers && demoSessionMayOpen(session.user.email, "/portal/officers") ? (
+              <Link href="/portal/officers">Officers</Link>
+            ) : null}
             {isOfficer(session.user.role) ? <Link href="/portal/site">Website</Link> : null}
-            {isOfficer(session.user.role) ? <Link href="/portal/mail">Email</Link> : null}
+            {isOfficer(session.user.role) && demoSessionMayOpen(session.user.email, "/portal/mail") ? (
+              <Link href="/portal/mail">Email</Link>
+            ) : null}
             {isOfficer(session.user.role) && modules.ai_assistant ? (
               <Link href="/portal/sisec">SISec</Link>
             ) : null}
-            {modules.roster ? <Link href="/portal/roster">Roster</Link> : null}
+            {modules.roster && demoSessionMayOpen(session.user.email, "/portal/roster") ? (
+              <Link href="/portal/roster">Roster</Link>
+            ) : null}
             <Link href="/install">Install app</Link>
             <Link href="/api/auth/signout">Sign out</Link>
             <Link href="/" className="muted">
@@ -53,7 +64,7 @@ export default async function PortalLayout({
           </aside>
           <div className="portal-main">{children}</div>
         </div>
-        <PortalBottomNav modules={modules} />
+        <PortalBottomNav modules={modules} email={session.user.email} />
       </div>
     </ChatUnreadProvider>
   );

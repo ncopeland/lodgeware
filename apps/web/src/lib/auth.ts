@@ -8,6 +8,7 @@ import { getLodge, loadTenantFile } from "@/lib/tenant";
 import { resolveRoleFromGroups, type LodgeRole } from "@/lib/roles";
 import { verifyPassword } from "@/lib/passwords";
 import { roleForLodgeEmail } from "@/lib/roster-users";
+import { demoAccountPasswordLoginAllowed } from "@/lib/demo-mode";
 
 function buildProviders(): NextAuthOptions["providers"] {
   const providers: NextAuthOptions["providers"] = [];
@@ -51,6 +52,7 @@ function buildProviders(): NextAuthOptions["providers"] {
         const email = credentials?.email?.toLowerCase().trim();
         const password = credentials?.password;
         if (!email || !password) return null;
+        if (!demoAccountPasswordLoginAllowed(email)) return null;
 
         const lodge = await getLodge();
 

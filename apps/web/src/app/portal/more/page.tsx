@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getEnabledModules } from "@/lib/modules";
 import { getSession } from "@/lib/auth";
 import { isOfficer } from "@/lib/roles";
+import { demoSessionMayOpen } from "@/lib/demo-mode";
 
 export const metadata: Metadata = { title: "More" };
 
@@ -34,7 +35,7 @@ export default async function PortalMorePage() {
       <p className="muted">Officer tools and archives.</p>
       <div className="list" style={{ marginTop: "1rem" }}>
         {links
-          .filter((l) => l.show)
+          .filter((l) => l.show && demoSessionMayOpen(session?.user?.email, l.href))
           .map((l) => (
             <Link className="card tap-card" href={l.href} key={l.href}>
               <strong>{l.title}</strong>

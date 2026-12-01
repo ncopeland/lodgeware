@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChatUnreadPill, useChatUnread } from "@/components/ChatUnread";
 import type { LodgeModuleFlags } from "@/lib/tenant";
+import { demoSessionMayOpen } from "@/lib/demo-access";
 
 type Tab = {
   href: string;
@@ -56,10 +57,10 @@ const ALL_TABS: Tab[] = [
   },
 ];
 
-export function PortalBottomNav({ modules }: { modules: LodgeModuleFlags }) {
+export function PortalBottomNav({ modules, email }: { modules: LodgeModuleFlags; email?: string | null }) {
   const pathname = usePathname() || "";
   const unread = useChatUnread();
-  const tabs = ALL_TABS.filter((t) => !t.module || modules[t.module]);
+  const tabs = ALL_TABS.filter((t) => demoSessionMayOpen(email, t.href) && (!t.module || modules[t.module]));
   return (
     <nav className="portal-bottom-nav" aria-label="Member portal">
       {tabs.map((t) => (

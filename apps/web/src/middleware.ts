@@ -10,6 +10,7 @@ import {
 } from "@/lib/members-auth-gate";
 import { BUILDER_ROBOTS, isSiteBuilderPath } from "@/lib/site-builder";
 import { EDIT_COOKIE } from "@/lib/site-regions";
+import { demoSessionMayOpen } from "@/lib/demo-access";
 
 function withSecurityHeaders(res: NextResponse) {
   for (const h of SECURITY_HEADERS) {
@@ -64,6 +65,21 @@ export async function middleware(req: NextRequest) {
           },
         ),
       );
+    }
+  }
+
+  const secret = process.env.NEXTAUTH_SECRET;
+  if (secret) {
+    const token = await getToken({ req, secret });
+    const email = typeof token?.email === "string" ? token.email : "";
+    if (email && !demoSessionMayOpen(email, pathname)) {
+      if (isMembersApiPath(pathname) || pathname.startsWith("/api/")) {
+        return finish(req, NextResponse.json({ error: "Demo mode hides member records." }, { status: 403 }));
+      }
+      const home = req.nextUrl.clone();
+      home.pathname = "/portal";
+      home.search = "?demo=private";
+      return finish(req, NextResponse.redirect(home));
     }
   }
 

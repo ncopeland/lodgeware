@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getOfficerOrNull } from "@/lib/officer-auth";
 import { isSisecAvailable, runSisecTurn } from "@/lib/sisec";
 import { rateLimitSisec } from "@/lib/sisec-rate-limit";
+import { redactSecrets } from "@/lib/demo-mode";
+import { checkAndRecord } from "@/lib/sisec-demo-caps";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +40,16 @@ export async function POST(req: Request) {
   if (!messages.length || messages[messages.length - 1]?.role !== "user") {
     return NextResponse.json({ error: "A user message is required" }, { status: 400 });
   }
+  const capped = await checkAndRecord({
+    request: req,
+    lodgeId: officer.lodgeId,
+    userId: officer.userId,
+    email: officer.email,
+    prompt: messages.map((message) => message.content).join("\n"),
+  });
+  if (!capped.ok) {
+    return NextResponse.json({ error: capped.message }, { status: 429 });
+  }
   try {
     const result = await runSisecTurn(officer, messages);
     return NextResponse.json({
@@ -46,7 +58,7 @@ export async function POST(req: Request) {
       remaining: limit.remaining,
     });
   } catch (e) {
-    const msg = e instanceof Error ? e.message : "SISec failed";
+    const msg = redactSecrets(e instanceof Error ? e.message : "SISec failed", process.env);
     return NextResponse.json({ error: msg }, { status: 502 });
   }
 }
