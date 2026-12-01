@@ -9,6 +9,10 @@ import {
 } from "@/lib/public-copy";
 import { prisma } from "@/lib/db";
 import { EditableRegion } from "@/components/EditableRegion";
+import { EditOnly } from "@/components/EditMode";
+import { PageBlocks } from "@/components/PageBlocks";
+import { PictureEditor } from "@/components/PictureEditor";
+import { listGallery } from "@/lib/public-content";
 import { getOpenDraft, pageEditState } from "@/lib/site-draft-store";
 
 export const dynamic = "force-dynamic";
@@ -65,6 +69,11 @@ export default async function HomePage() {
   const shownBadge = edit.mode === "preview" && badgeDraft ? badgeDraft.body : (copy.heroBadge ?? "");
   const shownSinceTitle = edit.mode === "preview" && sinceTitleDraft ? sinceTitleDraft.body : (copy.sinceTitle ?? "");
   const shownSinceBody = edit.mode === "preview" && sinceBodyDraft ? sinceBodyDraft.body : (copy.sinceBody ?? "");
+  const gallery = edit.canEdit ? (await listGallery(lodge.id)).flatMap((item) => {
+    const src = safePublicImageSrc(item.imagePath);
+    return src ? [{ src, label: item.title }] : [];
+  }) : [];
+  const blocksDraft = edit.canEdit ? await getOpenDraft(lodge.id, "blocks:home") : null;
 
   return (
     <div className="wrap">
@@ -165,10 +174,24 @@ export default async function HomePage() {
           />
           <figcaption>
             {heroCaption}
+            {copy.heroImageCredit ? ` · ${copy.heroImageCredit}` : ""}
             {copy.heroCaptionSuffix ? ` ${copy.heroCaptionSuffix}` : ""}{" "}
             <Link href="/gallery">See gallery</Link>
           </figcaption>
         </figure>
+        ) : null}
+        {edit.canEdit ? (
+          <EditOnly>
+          <PictureEditor
+            regionKey="home:heroPicture"
+            returnTo="/"
+            label="home picture"
+            image={heroSrc ?? ""}
+            alt={heroAlt}
+            caption={heroCaption}
+            gallery={gallery}
+          />
+          </EditOnly>
         ) : null}
       </section>
 
@@ -195,6 +218,22 @@ export default async function HomePage() {
             </figcaption>
           </figure>
         </section>
+      ) : null}
+      {edit.canEdit ? (
+        <EditOnly>
+        <PictureEditor
+          regionKey="home:archiveFeature"
+          returnTo="/"
+          label="archive picture"
+          image={archive?.image ?? ""}
+          alt={archive?.alt ?? ""}
+          caption={archive?.caption ?? ""}
+          title={archive?.title ?? ""}
+          text={archive?.body ?? ""}
+          showStory
+          gallery={gallery}
+        />
+        </EditOnly>
       ) : null}
 
       <section className="section grid-2">
@@ -256,6 +295,16 @@ export default async function HomePage() {
           </article>
         )}
       </section>
+      <PageBlocks
+        regionKey="blocks:home"
+        returnTo="/"
+        published={copy.homeBlocks ?? ""}
+        draftBody={blocksDraft?.body}
+        canEdit={edit.canEdit}
+        preview={edit.mode === "preview"}
+        gallery={gallery}
+        draftId={blocksDraft?.id}
+      />
     </div>
   );
 }

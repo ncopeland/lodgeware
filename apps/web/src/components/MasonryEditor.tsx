@@ -35,6 +35,9 @@ export function MasonryEditor({
   doc: initialDoc,
   gallery,
   draftId,
+  regionKey = "page:what-is-masonry",
+  returnTo = "/what-is-masonry",
+  blocksOnly = false,
 }: {
   title: string;
   baseTitle: string;
@@ -42,6 +45,9 @@ export function MasonryEditor({
   doc: MasonryDoc;
   gallery: { src: string; label: string }[];
   draftId?: string;
+  regionKey?: string;
+  returnTo?: string;
+  blocksOnly?: boolean;
 }) {
   const [pageTitle, setPageTitle] = useState(title);
   const [doc, setDoc] = useState(initialDoc);
@@ -67,16 +73,17 @@ export function MasonryEditor({
 
   return (
     <form className="stack masonry-form masonry-editor" action={saveRegionDraft}>
-      <input type="hidden" name="regionKey" value="page:what-is-masonry" />
-      <input type="hidden" name="returnTo" value="/what-is-masonry" />
+      <input type="hidden" name="regionKey" value={regionKey} />
+      <input type="hidden" name="returnTo" value={returnTo} />
       <input type="hidden" name="baseTitle" value={baseTitle} />
       <input type="hidden" name="baseBody" value={baseBody} />
       <input type="hidden" name="body" value={serial} />
-      <div role="region" aria-label="Edit What is Masonry">
-        <label htmlFor="masonry-title">
+      <div role="region" aria-label={blocksOnly ? "Edit blocks" : "Edit What is Masonry"}>
+        {blocksOnly ? null : (
+        <label htmlFor={`${regionKey}-title`}>
           Page title
           <input
-            id="masonry-title"
+            id={`${regionKey}-title`}
             name="title"
             value={pageTitle}
             required
@@ -84,7 +91,8 @@ export function MasonryEditor({
             onChange={(event) => setPageTitle(event.target.value)}
           />
         </label>
-        <h1>{pageTitle || "What is Masonry?"}</h1>
+        )}
+        {blocksOnly ? <input type="hidden" name="title" value={pageTitle || "Blocks"} /> : <h1>{pageTitle || "What is Masonry?"}</h1>}
         <MasonryView doc={doc} draftId={draftId} />
         <AddRow
           onAdd={(type) => setDoc((current) => addMasonryBlock(current, type, 0))}

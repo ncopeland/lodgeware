@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { getLodge } from "@/lib/tenant";
 import type { Metadata } from "next";
 import { MasonryEditor } from "@/components/MasonryEditor";
+import { WhenEditing } from "@/components/EditMode";
 import { MasonryView } from "@/components/MasonryView";
 import { safeHref } from "@/lib/content-sanitize";
 import { masonryDocumentFromStored, type MasonrySeed } from "@/lib/masonry-document";
@@ -53,30 +54,36 @@ export default async function WhatIsPage() {
   const doc = masonryDocumentFromStored(sourceBody, masonrySeed(sourceBody));
   const title = showingDraft && draft.title ? draft.title : publishedTitle;
 
-  if (edit.mode === "edit") {
-    const editingBody = draft?.body ?? publishedBody;
-    const gallery = await listGallery(lodge.id);
-    return (
-      <div className="wrap section">
-        <MasonryEditor
-          title={draft?.title || publishedTitle}
-          baseTitle={publishedTitle}
-          baseBody={publishedBody}
-          doc={masonryDocumentFromStored(editingBody, masonrySeed(editingBody))}
-          draftId={draft?.id}
-          gallery={gallery.flatMap((item) => {
-            const src = safePublicImageSrc(item.imagePath);
-            return src ? [{ src, label: item.title }] : [];
-          })}
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div className="wrap section">
+  const editingBody = draft?.body ?? publishedBody;
+  const gallery = edit.canEdit
+    ? (await listGallery(lodge.id)).flatMap((item) => {
+        const src = safePublicImageSrc(item.imagePath);
+        return src ? [{ src, label: item.title }] : [];
+      })
+    : [];
+  const viewing = (
+    <>
       <h1>{title}</h1>
       <MasonryView doc={doc} draftId={showingDraft ? draft.id : undefined} />
+    </>
+  );
+  return (
+    <div className="wrap section">
+      {edit.canEdit ? (
+        <WhenEditing
+          editing={
+            <MasonryEditor
+              title={draft?.title || publishedTitle}
+              baseTitle={publishedTitle}
+              baseBody={publishedBody}
+              doc={masonryDocumentFromStored(editingBody, masonrySeed(editingBody))}
+              draftId={draft?.id}
+              gallery={gallery}
+            />
+          }
+          viewing={viewing}
+        />
+      ) : viewing}
     </div>
   );
 }

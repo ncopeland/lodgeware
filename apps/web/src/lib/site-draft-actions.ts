@@ -102,19 +102,29 @@ export async function saveRegionDraft(formData: FormData) {
     date: String(formData.get("creditDate") || ""),
   });
   const postedBody = String(formData.get("body") || "");
-  const masonry = ref.kind === "page" && ref.slug === "what-is-masonry" ? parseMasonryDoc(postedBody) : null;
-  const body = masonry ? prepareMasonryBody(postedBody) : ref.kind === "gallery" ? credit.caption : postedBody;
+  const masonry = parseMasonryDoc(postedBody);
+  let body = masonry ? prepareMasonryBody(postedBody) : ref.kind === "gallery" ? credit.caption : postedBody;
+  if (ref.kind === "imageBundle") {
+    body = JSON.stringify({
+      image: String(formData.get("pickedImage") || ""),
+      alt: String(formData.get("alt") || ""),
+      caption: String(formData.get("caption") || ""),
+      title: String(formData.get("storyTitle") || ""),
+      text: String(formData.get("storyText") || ""),
+    });
+  }
   const extra: Record<string, string> = {};
   if (ref.kind === "galleryCredit") {
     extra.url = String(formData.get("sourceUrl") || "");
     extra.after = String(formData.get("creditAfter") || "");
   }
-  if (ref.kind === "gallery") {
+  if (ref.kind === "imageBundle" || ref.kind === "gallery") {
     if (credit.attribution) extra.attribution = credit.attribution;
     if (credit.href) extra.sourceUrl = credit.href;
     if (credit.sourceLabel) extra.sourceLabel = credit.sourceLabel;
     const date = String(formData.get("creditDate") || "");
     if (date) extra.date = date;
+    if (String(formData.get("remove") || "") === "yes") extra.remove = "yes";
   }
   const file = formData.get("file");
   const existing = masonry ? await getOpenDraft(ctx.lodgeId, ref.key) : null;
@@ -135,7 +145,7 @@ export async function saveRegionDraft(formData: FormData) {
       body: String(formData.get("baseBody") || ""),
     },
   });
-  if (ref.kind === "gallery" && file instanceof File && file.size > 0) {
+  if ((ref.kind === "gallery" || ref.kind === "imageBundle" || ref.kind === "galleryAdd") && file instanceof File && file.size > 0) {
     if (file.size > GALLERY_MAX_BYTES) throw new Error("Image too large (8 MB max).");
     const buf = Buffer.from(await file.arrayBuffer());
     const filename = await storeReplacementImage(ctx.lodgeId, saved.id, buf);

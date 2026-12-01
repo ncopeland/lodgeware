@@ -12,11 +12,13 @@ import { getSiteEditorOrNull, type OfficerContext } from "@/lib/officer-auth";
 import {
   applyGalleryUpdate,
   applyPageUpdate,
-  uploadRoot,
+  deleteGalleryItem,
   detectImageExt,
+  uploadGalleryImage,
+  uploadRoot,
 } from "@/lib/public-content";
 import { isPublicPageSlug, sanitizeMultiline, sanitizePlainText, TITLE_MAX, BODY_MAX } from "@/lib/content-sanitize";
-import { commitPublicCopyPatch, commitSettingsSection } from "@/lib/site-settings-actions";
+import { commitArchiveFeature, commitPublicCopyPatch, commitSettingsSection } from "@/lib/site-settings-actions";
 import { currentValues, isSettingsSection, type LodgeSettingsRow } from "@/lib/site-settings";
 import { getLodge, getPetitionConfig, loadTenantFile, clearTenantCache } from "@/lib/tenant";
 import {
@@ -163,7 +165,7 @@ async function publishRegion(
 ) {
   if (ref.kind === "page") {
     let nextBody = body;
-    if (ref.slug === "what-is-masonry" && parseMasonryDoc(body)) {
+    if (parseMasonryDoc(body)) {
       nextBody = await commitMasonryImages(ctx.lodgeId, body, extra);
     }
     if (isPublicPageSlug(ref.slug)) {
@@ -206,7 +208,16 @@ async function publishRegion(
     return;
   }
   if (ref.kind === "pageCopy") {
-    await commitPublicCopyPatch(ctx, { [ref.field]: body }, `Published ${ref.key}`);
+    const nextBody = parseMasonryDoc(body) ? await commitMasonryImages(ctx.lodgeId, body, extra) : body;
+    await commitPublicCopyPatch(ctx, { [ref.field]: nextBody }, `Published ${ref.key}`);
+    return;
+  }
+  if (ref.kind === "imageBundle") {
+    await publishImageBundle(ctx, ref.slot, body, extra);
+    return;
+  }
+  if (ref.kind === "galleryAdd") {
+    await publishAddedGalleryPhoto(ctx, title, body, extra, source);
     return;
   }
   if (ref.kind === "galleryCredit") {
@@ -254,6 +265,10 @@ async function publishRegion(
     return;
   }
   if (ref.kind !== "gallery") throw new Error("That part of the page cannot be edited here.");
+  if (extra.remove === "yes") {
+    await deleteGalleryItem(ctx, ref.id, source);
+    return;
+  }
   const item = await prisma.galleryItem.findFirst({ where: { id: ref.id, lodgeId: ctx.lodgeId } });
   if (!item) throw new Error("That photo was not found.");
   await applyGalleryUpdate(
@@ -334,6 +349,106 @@ async function commitMasonryImages(lodgeId: string, body: string, extra: Record<
     return published.get(src.slice("pending:".length)) ?? "";
   });
   return serializeMasonryDoc(next);
+}
+
+async function publishPendingSiteImage(lodgeId: string, pendingFile: string): Promise<string> {
+  const lodge = await prisma.lodge.findUnique({ where: { id: lodgeId } });
+  if (!lodge) throw new Error("Lodge not found");
+  const draftRoot = path.resolve(uploadRoot(), lodge.slug, "gallery", "drafts");
+  const src = path.resolve(draftRoot, path.basename(pendingFile));
+  if (!src.startsWith(draftRoot + path.sep)) throw new Error("Image was not saved.");
+  const ext = path.extname(src).toLowerCase();
+  if (![".jpg", ".jpeg", ".png", ".webp", ".gif"].includes(ext)) throw new Error("Image type is not allowed.");
+  const siteDir = path.join(uploadRoot(), lodge.slug, "site");
+  await mkdir(siteDir, { recursive: true });
+  const destName = `picture-${randomBytes(4).toString("hex")}${ext === ".jpeg" ? ".jpg" : ext}`;
+  const dest = path.resolve(siteDir, destName);
+  await rename(src, dest);
+  return `/api/media/site/${destName}`;
+}
+
+async function publishImageBundle(
+  ctx: OfficerContext,
+  slot: "hero" | "archive" | "visit",
+  body: string,
+  extra: Record<string, string>,
+) {
+  const parsed = JSON.parse(body || "{}") as {
+    image?: string;
+    alt?: string;
+    caption?: string;
+    title?: string;
+    text?: string;
+    credit?: string;
+  };
+  let image = (parsed.image || "").trim();
+  if (extra.pendingFile) image = await publishPendingSiteImage(ctx.lodgeId, extra.pendingFile);
+  const credit = composeImageCredit({
+    description: parsed.caption || "",
+    sourceLabel: extra.sourceLabel || "",
+    sourceUrl: extra.sourceUrl || "",
+    date: extra.date,
+  });
+  if (slot === "hero") {
+    await commitPublicCopyPatch(
+      ctx,
+      {
+        heroImage: image,
+        heroImageAlt: parsed.alt || "",
+        heroImageCaption: parsed.caption || "",
+        heroImageCredit: credit.visible,
+      },
+      "Published home picture",
+    );
+    return;
+  }
+  if (slot === "visit") {
+    await commitPublicCopyPatch(
+      ctx,
+      {
+        visitLocationImage: image,
+        visitLocationAlt: parsed.alt || "",
+        visitLocationCredit: credit.visible,
+      },
+      "Published visit picture",
+    );
+    return;
+  }
+  const current = loadTenantFile().publicCopy?.archiveFeature;
+  await commitArchiveFeature(
+    ctx,
+    {
+      title: parsed.title || current?.title || "",
+      body: parsed.text || current?.body || "",
+      image: image || current?.image || "",
+      fullImage: image || current?.fullImage || "",
+      alt: parsed.alt || current?.alt || "",
+      caption: [parsed.caption, credit.visible].filter(Boolean).join(" · "),
+    },
+    "Published home archive picture",
+  );
+}
+
+async function publishAddedGalleryPhoto(
+  ctx: OfficerContext,
+  title: string,
+  body: string,
+  extra: Record<string, string>,
+  source: "editor" | "ai_assistant",
+) {
+  if (!extra.pendingFile) throw new Error("Choose an image to add.");
+  const lodge = await prisma.lodge.findUnique({ where: { id: ctx.lodgeId } });
+  if (!lodge) throw new Error("Lodge not found");
+  const draftRoot = path.resolve(uploadRoot(), lodge.slug, "gallery", "drafts");
+  const src = path.resolve(draftRoot, path.basename(extra.pendingFile));
+  const buf = await (await import("fs/promises")).readFile(src);
+  await uploadGalleryImage(ctx, {
+    title: title || "Photo",
+    caption: body,
+    attribution: extra.attribution,
+    file: { buf, name: path.basename(src) },
+    source,
+  });
 }
 
 /** Publish one open draft. Refuses to run unless confirm is true. */

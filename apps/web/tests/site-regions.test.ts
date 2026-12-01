@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { NextRequest } from "next/server";
 import { middleware } from "../src/middleware.ts";
 import { SECURITY_HEADERS } from "../src/lib/security-headers.ts";
+import { overlayField, parsePetitionOverlays } from "../src/lib/petition-overlays.ts";
 import {
   addPageSection,
   canUsePageEditMode,
@@ -76,6 +77,27 @@ describe("content page sections do not create a page", () => {
     assert.equal(ref?.kind, "page");
     assert.equal(parseRegionKey("page:bad slug"), null);
     assert.equal(parseRegionKey("page:x"), null);
+  });
+});
+
+describe("public pages keep their existing keys", () => {
+  it("accepts petition overlays, pictures, extra blocks, and a new gallery photo", () => {
+    assert.equal(parseRegionKey("join:petitionOverlays")?.kind, "pageCopy");
+    assert.equal(parseRegionKey("home:heroPicture")?.kind, "imageBundle");
+    assert.equal(parseRegionKey("visit:locationPicture")?.kind, "imageBundle");
+    assert.equal(parseRegionKey("blocks:calendar")?.kind, "pageCopy");
+    assert.equal(parseRegionKey("gallery:new")?.kind, "galleryAdd");
+    const overlays = parsePetitionOverlays(JSON.stringify({
+      submitLabel: "Send petition",
+      fields: { full_name: { label: "Your name", help: "As it should appear" } },
+    }));
+    const field = overlayField(
+      { name: "full_name", label: "Full name", type: "text", required: true },
+      overlays,
+    );
+    assert.equal(field.name, "full_name");
+    assert.equal(field.label, "Your name");
+    assert.equal(field.help, "As it should appear");
   });
 });
 

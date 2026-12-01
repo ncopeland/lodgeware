@@ -30,6 +30,18 @@ const PAGE_COPY = {
   "galleryPage:allLabel": "galleryAllLabel",
   "calendarPage:title": "calendarTitle",
   "calendarPage:intro": "calendarIntro",
+  "join:petitionOverlays": "petitionOverlays",
+  "blocks:home": "homeBlocks",
+  "blocks:visit": "visitBlocks",
+  "blocks:gallery": "galleryBlocks",
+  "blocks:join": "joinBlocks",
+  "blocks:calendar": "calendarBlocks",
+} as const;
+
+const IMAGE_BUNDLES = {
+  "home:heroPicture": "hero",
+  "home:archiveFeature": "archive",
+  "visit:locationPicture": "visit",
 } as const;
 
 export type PageCopyKey = keyof typeof PAGE_COPY;
@@ -40,7 +52,9 @@ export type RegionRef =
   | { kind: "pageCopy"; key: PageCopyKey; field: (typeof PAGE_COPY)[PageCopyKey] }
   | { kind: "galleryCredit"; key: "galleryPage:credit" }
   | { kind: "album"; key: string; slug: string }
-  | { kind: "gallery"; key: string; id: string };
+  | { kind: "gallery"; key: string; id: string }
+  | { kind: "imageBundle"; key: string; slot: "hero" | "archive" | "visit" }
+  | { kind: "galleryAdd"; key: "gallery:new" };
 
 const PAGE_SLUG = /^[a-z0-9-]{2,60}$/;
 const ALBUM_SLUG = /^[a-z0-9-]{1,80}$/;
@@ -69,6 +83,10 @@ export function parseRegionKey(raw: string): RegionRef | null {
     return { kind: "pageCopy", key: raw as PageCopyKey, field };
   }
   if (raw === "galleryPage:credit") return { kind: "galleryCredit", key: raw };
+  if (raw === "gallery:new") return { kind: "galleryAdd", key: raw };
+  if (Object.prototype.hasOwnProperty.call(IMAGE_BUNDLES, raw)) {
+    return { kind: "imageBundle", key: raw, slot: IMAGE_BUNDLES[raw as keyof typeof IMAGE_BUNDLES] };
+  }
   if (raw.startsWith("album:")) {
     const slug = raw.slice("album:".length);
     if (!ALBUM_SLUG.test(slug)) return null;

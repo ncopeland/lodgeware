@@ -231,6 +231,10 @@ export function blankMasonrySlide(id: string): MasonrySlide {
 }
 
 /** Turn the saved page into blocks. Legacy markdown stays the text. Photos become slides. */
+export function emptyMasonryDoc(): MasonryDoc {
+  return sanitizeMasonryDoc({ v: 1, nextId: 1, blocks: [] });
+}
+
 export function initialMasonryDoc(seed: MasonrySeed): MasonryDoc {
   const blocks: MasonryBlock[] = [];
   let n = 1;

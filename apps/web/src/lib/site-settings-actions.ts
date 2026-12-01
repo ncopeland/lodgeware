@@ -118,6 +118,32 @@ async function applyAndPersist(
   return update;
 }
 
+/** Replace the optional home archive feature. An empty image removes it. */
+export async function commitArchiveFeature(
+  ctx: OfficerContext,
+  feature: { title: string; body: string; image: string; fullImage: string; alt: string; caption: string } | null,
+  summary: string,
+) {
+  clearTenantCache();
+  const tenant = loadTenantFile();
+  const next = JSON.parse(JSON.stringify(tenant)) as TenantConfig;
+  next.publicCopy = { ...(next.publicCopy ?? {}) };
+  if (!feature?.image) delete next.publicCopy.archiveFeature;
+  else next.publicCopy.archiveFeature = feature;
+  writeTenantAtomic(next);
+  clearTenantCache();
+  await logContentChange({
+    ctx,
+    action: "update_settings",
+    targetType: "settings",
+    targetId: "archive",
+    summary,
+    before: { archiveFeature: tenant.publicCopy?.archiveFeature ?? null },
+    after: { archiveFeature: feature },
+  });
+  revalidateEverything();
+}
+
 /** Patch a few publicCopy keys without rewriting the rest of the tenant. */
 export async function commitPublicCopyPatch(
   ctx: OfficerContext,

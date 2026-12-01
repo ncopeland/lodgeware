@@ -65,6 +65,19 @@ export function EditModeProvider({
   );
 }
 
+/** Edit controls stay in the page and appear only while edit mode is on. */
+export function EditOnly({ children }: { children: ReactNode }) {
+  const chrome = useEditChrome();
+  if (!chrome) return null;
+  return <>{children}</>;
+}
+
+/** Swaps the public page for the editor without a reload. */
+export function WhenEditing({ editing, viewing }: { editing: ReactNode; viewing: ReactNode }) {
+  const chrome = useEditChrome();
+  return chrome ? editing : viewing;
+}
+
 export function EditModeToggle() {
   const ctx = useContext(EditModeContext);
   if (!ctx?.allowed) return null;

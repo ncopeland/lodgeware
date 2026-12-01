@@ -3,6 +3,9 @@ import { getLodge } from "@/lib/tenant";
 import type { Metadata } from "next";
 import { getPublicCopy } from "@/lib/public-copy";
 import { EditableRegion } from "@/components/EditableRegion";
+import { EditOnly } from "@/components/EditMode";
+import { PageBlocks } from "@/components/PageBlocks";
+import { saveRegionDraft } from "@/lib/site-draft-actions";
 import { listOpenDrafts, pageEditState } from "@/lib/site-draft-store";
 import { creditHref, galleryCreditLine } from "@/lib/site-regions";
 import {
@@ -249,6 +252,19 @@ export default async function GalleryPage({
                 preview={edit.mode === "preview"}
                 draft={draftByRegion.get(`gallery:${item.id}`) ?? null}
               />
+              {edit.canEdit ? (
+                <EditOnly>
+                <form action={saveRegionDraft}>
+                  <input type="hidden" name="regionKey" value={`gallery:${item.id}`} />
+                  <input type="hidden" name="returnTo" value="/gallery" />
+                  <input type="hidden" name="baseBody" value={item.caption ?? ""} />
+                  <input type="hidden" name="body" value={item.caption ?? ""} />
+                  <input type="hidden" name="title" value={item.title} />
+                  <input type="hidden" name="remove" value="yes" />
+                  <button type="submit">Remove photo</button>
+                </form>
+                </EditOnly>
+              ) : null}
             </figcaption>
           </figure>
         ))}
@@ -262,6 +278,38 @@ export default async function GalleryPage({
         />
       ) : null}
 
+      {edit.canEdit ? (
+        <EditOnly>
+        <form className="stack" action={saveRegionDraft}>
+          <input type="hidden" name="regionKey" value="gallery:new" />
+          <input type="hidden" name="returnTo" value="/gallery" />
+          <h2>Add a photo</h2>
+          <label>
+            Title
+            <input name="title" required />
+          </label>
+          <label>
+            Caption
+            <input name="body" />
+          </label>
+          <label>
+            Image
+            <input name="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required />
+          </label>
+          <button type="submit">Save new photo as draft</button>
+        </form>
+        </EditOnly>
+      ) : null}
+      <PageBlocks
+        regionKey="blocks:gallery"
+        returnTo="/gallery"
+        published={copy.galleryBlocks ?? ""}
+        draftBody={draftByRegion.get("blocks:gallery")?.body}
+        canEdit={edit.canEdit}
+        preview={edit.mode === "preview"}
+        gallery={[]}
+        draftId={draftByRegion.get("blocks:gallery")?.id}
+      />
       <EditableRegion
         regionKey="galleryPage:credit"
         label="gallery credit"

@@ -5,6 +5,8 @@ import { getLodge } from "@/lib/tenant";
 import { requireModule } from "@/lib/modules";
 import { EditableRegion } from "@/components/EditableRegion";
 import { CalendarAddEvent, CalendarEventTools } from "@/components/CalendarEventTools";
+import { EditOnly } from "@/components/EditMode";
+import { PageBlocks } from "@/components/PageBlocks";
 import { getOpenDraft, pageEditState } from "@/lib/site-draft-store";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -120,6 +122,7 @@ export default async function PublicCalendarPage() {
       ? introDraft.body
       : copy.calendarIntro ||
         `Public calendar for ${lodge.name} No. ${lodge.number}.`;
+  const blocksDraft = edit.canEdit ? await getOpenDraft(lodge.id, "blocks:calendar") : null;
 
   return (
     <div className="wrap section">
@@ -143,7 +146,7 @@ export default async function PublicCalendarPage() {
       >
         <p className="lead" style={{ maxWidth: "40rem" }}>{intro}</p>
       </EditableRegion>
-      {edit.canEdit ? <CalendarAddEvent /> : null}
+      {edit.canEdit ? <EditOnly><CalendarAddEvent /></EditOnly> : null}
       <p className="lead" style={{ maxWidth: "40rem" }}>
         {lodge.statedMeeting ? (
           <>
@@ -213,6 +216,7 @@ export default async function PublicCalendarPage() {
                           <p className="tiny muted">{e.location}</p>
                         )}
                         {edit.canEdit ? (
+                          <EditOnly>
                           <CalendarEventTools
                             event={{
                               id: e.id,
@@ -223,6 +227,7 @@ export default async function PublicCalendarPage() {
                               location: e.location ?? "",
                             }}
                           />
+                          </EditOnly>
                         ) : null}
                       </div>
                     </li>
@@ -234,6 +239,16 @@ export default async function PublicCalendarPage() {
         </div>
       )}
 
+      <PageBlocks
+        regionKey="blocks:calendar"
+        returnTo="/calendar"
+        published={copy.calendarBlocks ?? ""}
+        draftBody={blocksDraft?.body}
+        canEdit={edit.canEdit}
+        preview={edit.mode === "preview"}
+        gallery={[]}
+        draftId={blocksDraft?.id}
+      />
       <p className="muted tiny" style={{ marginTop: "1.75rem" }}>
         Members see the full calendar (including closed events) in the{" "}
         <Link href="/portal/calendar">member portal</Link>.

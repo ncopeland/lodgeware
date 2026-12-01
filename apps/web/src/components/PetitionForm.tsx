@@ -3,6 +3,7 @@
 import { FormEvent, useMemo, useState, type ChangeEvent } from "react";
 import { TurnstileWidget, resetTurnstile } from "@/components/TurnstileWidget";
 import type { PetitionField, PetitionFormConfig } from "@/lib/petition";
+import { overlayField, type PetitionOverlays } from "@/lib/petition-overlays";
 
 type Prefills = {
   lodgeName: string;
@@ -44,10 +45,16 @@ export function PetitionForm({
   form,
   prefills,
   turnstileSiteKey = "",
+  overlays = {},
+  submitLabel = "Submit petition",
+  confirmation = "",
 }: {
   form: PetitionFormConfig;
   prefills: Prefills;
   turnstileSiteKey?: string;
+  overlays?: PetitionOverlays;
+  submitLabel?: string;
+  confirmation?: string;
 }) {
   const initial = useMemo(() => {
     const v: Record<string, string> = {};
@@ -149,7 +156,9 @@ export function PetitionForm({
           ? " Petition fee can be paid to the lodge later."
           : "";
       setStatus(
-        `Got it — your petition is with the lodge.${gvNote}${feeNote} Recommenders and investigating committee are completed by the lodge.`
+        confirmation.trim()
+          ? confirmation.trim()
+          : `Got it — your petition is with the lodge.${gvNote}${feeNote} Recommenders and investigating committee are completed by the lodge.`,
       );
     } catch (e) {
       setErr(true);
@@ -161,7 +170,8 @@ export function PetitionForm({
     }
   }
 
-  function renderField(field: PetitionField) {
+  function renderField(raw: PetitionField) {
+    const field = overlayField(raw, overlays);
     if (!visible(field, values)) return null;
     const common = {
       name: field.name,
@@ -259,7 +269,7 @@ export function PetitionForm({
       <TurnstileWidget siteKey={turnstileSiteKey} onToken={setToken} className="turnstile-wrap" />
 
       <button type="submit" disabled={busy || (captchaRequired && !token)}>
-        {busy ? "Submitting…" : "Submit petition"}
+        {busy ? "Submitting…" : submitLabel || "Submit petition"}
       </button>
       {status && (
         <p

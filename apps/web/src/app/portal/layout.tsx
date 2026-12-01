@@ -40,6 +40,7 @@ export default async function PortalLayout({
             {modules.dues ? <Link href="/portal/dues">Dues</Link> : null}
             {modules.officers ? <Link href="/portal/officers">Officers</Link> : null}
             {isOfficer(session.user.role) ? <Link href="/portal/site">Website</Link> : null}
+            {isOfficer(session.user.role) ? <Link href="/portal/mail">Email</Link> : null}
             {isOfficer(session.user.role) && modules.ai_assistant ? (
               <Link href="/portal/sisec">SISec</Link>
             ) : null}

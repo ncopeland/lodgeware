@@ -87,6 +87,29 @@ model Lodge {
   chatReads     ChatChannelRead[]
   siteDrafts    SiteRegionDraft[]
   siteRevisions SiteRegionRevision[]
+  mailSettings  MailSettings?
+}
+
+/// Officer mail settings. The SMTP password is stored only as ciphertext.
+model MailSettings {
+  id             String   @id @default(cuid())
+  lodgeId        String   @unique
+  fromName       String   @default("")
+  fromAddress    String   @default("")
+  replyTo        String   @default("")
+  transport      String   @default("")
+  smtpHost       String   @default("")
+  smtpPort       Int      @default(587)
+  smtpSecure     Boolean  @default(false)
+  smtpUser       String   @default("")
+  smtpPassCipher String   @default("")
+  contactRoles   String   @default("")
+  contactExtra   String   @default("")
+  petitionRoles  String   @default("")
+  petitionExtra  String   @default("")
+  updatedAt      DateTime @updatedAt
+
+  lodge Lodge @relation(fields: [lodgeId], references: [id], onDelete: Cascade)
 }
 
 model User {

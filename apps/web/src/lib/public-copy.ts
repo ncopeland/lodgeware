@@ -49,6 +49,17 @@ export type PublicCopy = {
   calendarTitle?: string;
   /** Public calendar intro. Blank uses the sentence built from the meeting schedule. */
   calendarIntro?: string;
+  /** JSON overlays for petition labels. Field names are not stored here as form names. */
+  petitionOverlays?: string;
+  petitionSubmitLabel?: string;
+  petitionConfirmation?: string;
+  /** Extra blocks JSON for a public page. Blank means no extra blocks. */
+  homeBlocks?: string;
+  visitBlocks?: string;
+  galleryBlocks?: string;
+  joinBlocks?: string;
+  calendarBlocks?: string;
+  heroImageCredit?: string;
   remittanceHelp?: string;
   /** Optional gallery footnote (for example a photo credit). Omitted = no footnote. */
   galleryCredit?: string;

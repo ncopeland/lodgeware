@@ -2,6 +2,11 @@ import { getLodge } from "@/lib/tenant";
 import { getPublicCopy } from "@/lib/public-copy";
 import { ContactForm } from "@/components/ContactForm";
 import { EditableRegion } from "@/components/EditableRegion";
+import { EditOnly } from "@/components/EditMode";
+import { PageBlocks } from "@/components/PageBlocks";
+import { PictureEditor } from "@/components/PictureEditor";
+import { listGallery } from "@/lib/public-content";
+import { safePublicImageSrc } from "@/lib/public-copy";
 import { turnstileSiteKey } from "@/lib/turnstile";
 import { getOpenDraft, pageEditState } from "@/lib/site-draft-store";
 import type { Metadata } from "next";
@@ -16,6 +21,13 @@ export default async function VisitPage() {
   const draft = edit.canEdit ? await getOpenDraft(lodge.id, "visit:contactLead") : null;
   const contactLead =
     edit.mode === "preview" && draft ? draft.body : (copy.contactLead ?? "Use the form below to contact the lodge.");
+  const blocksDraft = edit.canEdit ? await getOpenDraft(lodge.id, "blocks:visit") : null;
+  const gallery = edit.canEdit
+    ? (await listGallery(lodge.id)).flatMap((item) => {
+        const src = safePublicImageSrc(item.imagePath);
+        return src ? [{ src, label: item.title }] : [];
+      })
+    : [];
   const mapsQuery = encodeURIComponent(
     `${lodge.street}, ${lodge.city}, ${lodge.state} ${lodge.zip}`
   );
@@ -54,6 +66,19 @@ export default async function VisitPage() {
               ) : null}
             </figure>
           ) : null}
+          {edit.canEdit ? (
+            <EditOnly>
+            <PictureEditor
+              regionKey="visit:locationPicture"
+              returnTo="/visit"
+              label="location picture"
+              image={copy.visitLocationImage ?? ""}
+              alt={copy.visitLocationAlt ?? ""}
+              caption={copy.visitLocationCredit ?? ""}
+              gallery={gallery}
+            />
+            </EditOnly>
+          ) : null}
           <p>
             <a
               href={`https://www.google.com/maps/search/?api=1&query=${mapsQuery}`}
@@ -86,6 +111,16 @@ export default async function VisitPage() {
           <ContactForm turnstileSiteKey={turnstileSiteKey() || ""} />
         </article>
       </div>
+      <PageBlocks
+        regionKey="blocks:visit"
+        returnTo="/visit"
+        published={copy.visitBlocks ?? ""}
+        draftBody={blocksDraft?.body}
+        canEdit={edit.canEdit}
+        preview={edit.mode === "preview"}
+        gallery={gallery}
+        draftId={blocksDraft?.id}
+      />
     </div>
   );
 }
