@@ -23,7 +23,7 @@ export default async function HistoryPage() {
       <EditableRegion
         regionKey="page:history"
         label="History"
-        canEdit={edit.mode === "edit"}
+        canEdit={edit.canEdit}
         kind="page"
         title={draft?.title || page?.title || "History"}
         body={draft?.body ?? page?.body ?? ""}

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireOfficer } from "@/lib/officer-auth";
+import { getSiteEditorOrNull, requireOfficer } from "@/lib/officer-auth";
 import {
   applyEventCreate,
   applyEventDelete,
@@ -97,14 +97,20 @@ function eventFieldsFromForm(formData: FormData) {
   };
 }
 
+async function requireEventEditor() {
+  const editor = await getSiteEditorOrNull();
+  if (editor) return editor;
+  return requireOfficer();
+}
+
 export async function addPublicEvent(formData: FormData) {
-  const ctx = await requireOfficer();
+  const ctx = await requireEventEditor();
   await applyEventCreate(ctx, eventFieldsFromForm(formData), "editor");
   revalidateSite();
 }
 
 export async function savePublicEvent(formData: FormData) {
-  const ctx = await requireOfficer();
+  const ctx = await requireEventEditor();
   const id = String(formData.get("id") || "").trim();
   if (!id) throw new Error("Missing id");
   await applyEventUpdate(ctx, id, eventFieldsFromForm(formData), "editor");
@@ -112,7 +118,7 @@ export async function savePublicEvent(formData: FormData) {
 }
 
 export async function removePublicEvent(formData: FormData) {
-  const ctx = await requireOfficer();
+  const ctx = await requireEventEditor();
   const id = String(formData.get("id") || "").trim();
   if (!id) throw new Error("Missing id");
   await applyEventDelete(ctx, id, "editor");

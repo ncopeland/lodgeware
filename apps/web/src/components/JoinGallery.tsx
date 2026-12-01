@@ -12,6 +12,13 @@ export type JoinTile = {
   src: string;
   width: number;
   height: number;
+  id?: string;
+  alt?: string;
+  title?: string;
+  body?: string;
+  creditHref?: string | null;
+  creditLabel?: string;
+  creditDate?: string;
 };
 
 const INTERVAL_MS = 4500;
@@ -104,17 +111,37 @@ export function JoinGallery({ tiles }: { tiles: JoinTile[] }) {
           className="join-gallery-track"
           style={{ transform: `translateX(${-index * 100}%)` }}
         >
-          {tiles.map((t) => (
-            <figure key={t.src} className="join-gallery-slide">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={t.src}
-                alt=""
-                width={t.width}
-                height={t.height}
-                draggable={false}
-                decoding="async"
-              />
+          {tiles.map((t, i) => (
+            <figure key={t.id || `${t.src}-${i}`} className="join-gallery-slide">
+              {t.src ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={t.src}
+                  alt={t.alt ?? ""}
+                  width={t.width}
+                  height={t.height}
+                  draggable={false}
+                  decoding="async"
+                />
+              ) : null}
+              {t.title || t.body || t.creditLabel || t.creditDate ? (
+                <figcaption>
+                  {t.title ? <h3>{t.title}</h3> : null}
+                  {t.body ? <p>{t.body}</p> : null}
+                  {t.creditLabel || t.creditDate ? (
+                    <p className="tiny muted masonry-credit">
+                      {t.creditHref && t.creditLabel ? (
+                        <a href={t.creditHref} rel="noreferrer">
+                          {t.creditLabel}
+                        </a>
+                      ) : (
+                        t.creditLabel
+                      )}
+                      {t.creditDate ? `${t.creditLabel ? ", " : ""}${t.creditDate}` : null}
+                    </p>
+                  ) : null}
+                </figcaption>
+              ) : null}
             </figure>
           ))}
         </div>
@@ -135,11 +162,11 @@ export function JoinGallery({ tiles }: { tiles: JoinTile[] }) {
         <div className="join-gallery-dots" role="tablist" aria-label="Slides">
           {tiles.map((t, i) => (
             <button
-              key={t.src}
+              key={t.id || `${t.src}-${i}`}
               type="button"
               role="tab"
               aria-selected={i === index}
-              aria-label={`Photo ${i + 1}`}
+              aria-label={t.title ? t.title : `Slide ${i + 1}`}
               className={`join-gallery-dot${i === index ? " is-active" : ""}`}
               onClick={() => {
                 setPaused(true);

@@ -8,6 +8,7 @@
 import { prisma } from "@/lib/db";
 import { logContentChange } from "@/lib/content-log";
 import type { OfficerContext } from "@/lib/officer-auth";
+import { canEditWebSite, isOfficer } from "@/lib/roles";
 import {
   applyEventUpdate,
   applyGalleryUpdate,
@@ -325,6 +326,13 @@ export async function confirmPending(
     throw new Error("This preview has expired. Ask SISec to propose it again.");
   }
   const after = JSON.parse(row.afterJson) as Record<string, unknown>;
+  if (row.kind === "page") {
+    if (!canEditWebSite(ctx.role, ctx.canEditSite)) {
+      throw new Error("Web editor is not turned on for this account.");
+    }
+  } else if (!isOfficer(ctx.role)) {
+    throw new Error("Forbidden");
+  }
   if (row.kind === "page") {
     await applyPageUpdate(
       ctx,

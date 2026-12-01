@@ -98,6 +98,8 @@ model User {
   /// scrypt salt:hash — set via password reset; null = SSO / bootstrap only
   passwordHash String?
   role         String   @default("member") // member | officer | admin | wm|sw|jw|treasurer|secretary|sd|jd
+  /// Per-account Web editor grant. Off until a Worshipful Master, Secretary, or admin turns it on. Does not change role.
+  canEditSite  Boolean  @default(false)
   active       Boolean  @default(true)
   lastLoginAt  DateTime?
   createdAt    DateTime @default(now())

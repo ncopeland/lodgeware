@@ -1,11 +1,12 @@
 import { prisma } from "@/lib/db";
 import { getLodge } from "@/lib/tenant";
 import type { Metadata } from "next";
-import Link from "next/link";
-import { SafeMarkdown } from "@/components/SafeMarkdown";
-import { JoinGallery } from "@/components/JoinGallery";
-import { EditableRegion } from "@/components/EditableRegion";
-import { getPublicCopy, lodgeDisplayName } from "@/lib/public-copy";
+import { MasonryEditor } from "@/components/MasonryEditor";
+import { MasonryView } from "@/components/MasonryView";
+import { safeHref } from "@/lib/content-sanitize";
+import { masonryDocumentFromStored, type MasonrySeed } from "@/lib/masonry-document";
+import { listGallery } from "@/lib/public-content";
+import { getPublicCopy, lodgeDisplayName, safePublicImageSrc } from "@/lib/public-copy";
 import { getOpenDraft, pageEditState } from "@/lib/site-draft-store";
 
 export const metadata: Metadata = { title: "What is Masonry?" };
@@ -15,9 +16,29 @@ export const dynamic = "force-dynamic";
 // photos through the gallery; this page is text-first by default.
 const MASONRY_TILES: { src: string; width: number; height: number }[] = [];
 
+function masonrySeed(markdown: string): MasonrySeed {
+  const copy = getPublicCopy();
+  const jurisdictionHref = safeHref(copy.jurisdictionPathUrl ?? "");
+  return {
+    markdown,
+    tiles: MASONRY_TILES.map((tile) => ({ src: tile.src })),
+    petition: {
+      before: "Ready to take the next step?",
+      label: `Petition ${lodgeDisplayName()}`,
+      href: "/join",
+    },
+    jurisdiction: jurisdictionHref
+      ? {
+          before: "Learn more from the",
+          label: copy.whatIsMasonryJurisdictionText || copy.jurisdictionLinkText || "Grand Lodge",
+          href: jurisdictionHref,
+        }
+      : null,
+  };
+}
+
 export default async function WhatIsPage() {
   const lodge = await getLodge();
-  const copy = getPublicCopy();
   const page = await prisma.contentPage.findUnique({
     where: {
       lodgeId_slug: { lodgeId: lodge.id, slug: "what-is-masonry" },
@@ -25,45 +46,37 @@ export default async function WhatIsPage() {
   });
   const edit = await pageEditState();
   const draft = edit.canEdit ? await getOpenDraft(lodge.id, "page:what-is-masonry") : null;
-  const title = edit.mode === "preview" && draft?.title ? draft.title : (page?.title ?? "What is Masonry?");
-  const body = edit.mode === "preview" && draft ? draft.body : (page?.body ?? "");
+  const publishedBody = page?.body ?? "";
+  const publishedTitle = page?.title ?? "What is Masonry?";
+  const showingDraft = edit.mode === "preview" && draft;
+  const sourceBody = showingDraft ? draft.body : publishedBody;
+  const doc = masonryDocumentFromStored(sourceBody, masonrySeed(sourceBody));
+  const title = showingDraft && draft.title ? draft.title : publishedTitle;
+
+  if (edit.mode === "edit") {
+    const editingBody = draft?.body ?? publishedBody;
+    const gallery = await listGallery(lodge.id);
+    return (
+      <div className="wrap section">
+        <MasonryEditor
+          title={draft?.title || publishedTitle}
+          baseTitle={publishedTitle}
+          baseBody={publishedBody}
+          doc={masonryDocumentFromStored(editingBody, masonrySeed(editingBody))}
+          draftId={draft?.id}
+          gallery={gallery.flatMap((item) => {
+            const src = safePublicImageSrc(item.imagePath);
+            return src ? [{ src, label: item.title }] : [];
+          })}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="wrap section">
-      <EditableRegion
-        regionKey="page:what-is-masonry"
-        label="What is Masonry"
-        canEdit={edit.mode === "edit"}
-        kind="page"
-        title={draft?.title || page?.title || "What is Masonry?"}
-        body={draft?.body ?? page?.body ?? ""}
-        baseTitle={page?.title ?? "What is Masonry?"}
-        baseBody={page?.body ?? ""}
-      >
-        <h1>{title}</h1>
-        {body ? <SafeMarkdown source={body} /> : null}
-      </EditableRegion>
-      <JoinGallery tiles={MASONRY_TILES} />
-      <p className="muted" style={{ marginTop: "1.5rem" }}>
-        Ready to take the next step?{" "}
-        <Link href="/join">Petition {lodgeDisplayName()}</Link>
-        {copy.jurisdictionPathUrl ? (
-          <>
-            {" · "}
-            Learn more from the{" "}
-            <a
-              href={copy.jurisdictionPathUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {copy.whatIsMasonryJurisdictionText ??
-                copy.jurisdictionLinkText ??
-                "Grand Lodge"}
-            </a>
-          </>
-        ) : null}
-        .
-      </p>
+      <h1>{title}</h1>
+      <MasonryView doc={doc} draftId={showingDraft ? draft.id : undefined} />
     </div>
   );
 }

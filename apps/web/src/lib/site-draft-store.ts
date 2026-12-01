@@ -4,10 +4,11 @@
  */
 import { cookies } from "next/headers";
 import { mkdir, rename, writeFile } from "fs/promises";
+import { randomBytes } from "crypto";
 import path from "path";
 import { prisma } from "@/lib/db";
 import { logContentChange } from "@/lib/content-log";
-import { getOfficerOrNull, type OfficerContext } from "@/lib/officer-auth";
+import { getSiteEditorOrNull, type OfficerContext } from "@/lib/officer-auth";
 import {
   applyGalleryUpdate,
   applyPageUpdate,
@@ -15,13 +16,21 @@ import {
   detectImageExt,
 } from "@/lib/public-content";
 import { isPublicPageSlug, sanitizeMultiline, sanitizePlainText, TITLE_MAX, BODY_MAX } from "@/lib/content-sanitize";
-import { commitSettingsSection } from "@/lib/site-settings-actions";
+import { commitPublicCopyPatch, commitSettingsSection } from "@/lib/site-settings-actions";
 import { currentValues, isSettingsSection, type LodgeSettingsRow } from "@/lib/site-settings";
 import { getLodge, getPetitionConfig, loadTenantFile, clearTenantCache } from "@/lib/tenant";
+import {
+  masonryPendingIds,
+  parseMasonryDoc,
+  readPendingImageMap,
+  rewriteMasonryImages,
+  serializeMasonryDoc,
+} from "@/lib/masonry-document";
 import {
   EDIT_COOKIE,
   canUsePageEditMode,
   composeImageCredit,
+  galleryCreditLine,
   parseEditMode,
   parseRegionKey,
   type EditMode,
@@ -29,15 +38,15 @@ import {
 } from "@/lib/site-regions";
 
 export async function pageEditState(): Promise<{ canEdit: boolean; mode: EditMode; lodgeId: string }> {
-  const officer = await getOfficerOrNull();
-  if (!officer || !canUsePageEditMode(officer.role)) {
+  const editor = await getSiteEditorOrNull();
+  if (!editor || !canUsePageEditMode(editor.role, editor.canEditSite)) {
     return { canEdit: false, mode: "off", lodgeId: "" };
   }
   const jar = await cookies();
   return {
     canEdit: true,
     mode: parseEditMode(jar.get(EDIT_COOKIE)?.value),
-    lodgeId: officer.lodgeId,
+    lodgeId: editor.lodgeId,
   };
 }
 
@@ -143,10 +152,22 @@ function formFrom(values: Record<string, string | boolean>, overlay: Record<stri
   return { get: (name: string) => (map.has(name) ? map.get(name)! : null) };
 }
 
-async function publishRegion(ctx: OfficerContext, ref: RegionRef, title: string, body: string, extra: Record<string, string>, source: "editor" | "ai_assistant") {
+async function publishRegion(
+  ctx: OfficerContext,
+  ref: RegionRef,
+  title: string,
+  body: string,
+  extra: Record<string, string>,
+  source: "editor" | "ai_assistant",
+  previousBody: string,
+) {
   if (ref.kind === "page") {
+    let nextBody = body;
+    if (ref.slug === "what-is-masonry" && parseMasonryDoc(body)) {
+      nextBody = await commitMasonryImages(ctx.lodgeId, body, extra);
+    }
     if (isPublicPageSlug(ref.slug)) {
-      await applyPageUpdate(ctx, ref.slug, title || ref.slug, body, source);
+      await applyPageUpdate(ctx, ref.slug, title || ref.slug, nextBody, source);
       return;
     }
     const page = await prisma.contentPage.findFirst({
@@ -184,6 +205,55 @@ async function publishRegion(ctx: OfficerContext, ref: RegionRef, title: string,
     await commitSettingsSection(ctx, ref.section, formFrom(values, { [ref.field]: body }));
     return;
   }
+  if (ref.kind === "pageCopy") {
+    await commitPublicCopyPatch(ctx, { [ref.field]: body }, `Published ${ref.key}`);
+    return;
+  }
+  if (ref.kind === "galleryCredit") {
+    const line = galleryCreditLine({
+      before: body,
+      linkText: title,
+      url: extra.url,
+      after: extra.after,
+    });
+    if (title.trim() && !line.href) {
+      throw new Error("The credit link needs an https address. Visitors see the link name, not the address.");
+    }
+    await commitPublicCopyPatch(
+      ctx,
+      {
+        galleryCreditBefore: line.href ? line.before : "",
+        galleryCreditLinkText: line.href ? line.linkText : "",
+        galleryCreditUrl: line.href ?? "",
+        galleryCreditAfter: line.href ? line.after : "",
+        galleryCredit: line.href ? "" : line.visible,
+      },
+      "Published gallery credit line",
+    );
+    return;
+  }
+  if (ref.kind === "album") {
+    const nextName = sanitizePlainText(body, 120);
+    if (!nextName) throw new Error("An album name is required.");
+    const from = previousBody.trim();
+    if (!from) throw new Error("That album was not found.");
+    await prisma.galleryItem.updateMany({
+      where: { lodgeId: ctx.lodgeId, album: from },
+      data: { album: nextName },
+    });
+    await logContentChange({
+      ctx,
+      action: "update_gallery",
+      targetType: "gallery",
+      targetId: ref.slug,
+      summary: `Renamed album “${from}” to “${nextName}”`,
+      before: { album: from },
+      after: { album: nextName },
+      source,
+    });
+    return;
+  }
+  if (ref.kind !== "gallery") throw new Error("That part of the page cannot be edited here.");
   const item = await prisma.galleryItem.findFirst({ where: { id: ref.id, lodgeId: ctx.lodgeId } });
   if (!item) throw new Error("That photo was not found.");
   await applyGalleryUpdate(
@@ -217,22 +287,59 @@ async function commitReplacementImage(lodgeId: string, itemId: string, pendingFi
   });
 }
 
-export async function storeReplacementImage(lodgeId: string, draftId: string, buf: Buffer) {
+export async function storeReplacementImage(lodgeId: string, draftId: string, buf: Buffer, part = "") {
   const ext = detectImageExt(buf);
   if (!ext) throw new Error("Only JPEG, PNG, WebP, or GIF images are allowed.");
+  if (!/^[a-z0-9]+$/i.test(draftId)) throw new Error("Image was not saved.");
+  const safePart = /^m[1-9][0-9]{0,5}$/.test(part) ? part : "";
   const lodge = await prisma.lodge.findUnique({ where: { id: lodgeId } });
   if (!lodge) throw new Error("Lodge not found");
   const dir = path.join(uploadRoot(), lodge.slug, "gallery", "drafts");
   await mkdir(dir, { recursive: true });
-  const filename = `${draftId}${ext}`;
+  const filename = `${draftId}${safePart ? `-${safePart}` : ""}${ext}`;
   await writeFile(path.join(dir, filename), buf);
   return filename;
 }
 
+/** Move draft-only Masonry pictures into the public site folder and rewrite the document. */
+async function commitMasonryImages(lodgeId: string, body: string, extra: Record<string, string>): Promise<string> {
+  const doc = parseMasonryDoc(body);
+  if (!doc) return body;
+  const pending = readPendingImageMap(JSON.stringify({ pendingImages: extra.pendingImages ?? "" }));
+  const lodge = await prisma.lodge.findUnique({ where: { id: lodgeId } });
+  if (!lodge) throw new Error("Lodge not found");
+  const draftRoot = path.resolve(uploadRoot(), lodge.slug, "gallery", "drafts");
+  const siteDir = path.join(uploadRoot(), lodge.slug, "site");
+  await mkdir(siteDir, { recursive: true });
+  const published = new Map<string, string>();
+  for (const id of masonryPendingIds(doc)) {
+    const filename = pending[id];
+    if (!filename || published.has(id)) continue;
+    const src = path.resolve(draftRoot, path.basename(filename));
+    if (!src.startsWith(draftRoot + path.sep)) continue;
+    const ext = path.extname(src).toLowerCase();
+    if (![".jpg", ".jpeg", ".png", ".webp", ".gif"].includes(ext)) continue;
+    const destName = `masonry-${id}-${randomBytes(3).toString("hex")}${ext === ".jpeg" ? ".jpg" : ext}`;
+    const dest = path.resolve(siteDir, destName);
+    if (!dest.startsWith(path.resolve(siteDir) + path.sep)) continue;
+    try {
+      await rename(src, dest);
+    } catch {
+      continue;
+    }
+    published.set(id, `/api/media/site/${destName}`);
+  }
+  const next = rewriteMasonryImages(doc, (src) => {
+    if (!src.startsWith("pending:")) return src;
+    return published.get(src.slice("pending:".length)) ?? "";
+  });
+  return serializeMasonryDoc(next);
+}
+
 /** Publish one open draft. Refuses to run unless confirm is true. */
 export async function confirmOpenDraft(ctx: OfficerContext, regionKey: string, confirm: boolean) {
-  if (!canUsePageEditMode(ctx.role)) {
-    throw new Error("Only the Worshipful Master, Secretary, or an admin can publish website edits.");
+  if (!canUsePageEditMode(ctx.role, ctx.canEditSite)) {
+    throw new Error("Only the Worshipful Master, Secretary, an admin, or an account with Web editor can publish website edits.");
   }
   if (confirm !== true) return null;
   const ref = parseRegionKey(regionKey);
@@ -259,6 +366,7 @@ export async function confirmOpenDraft(ctx: OfficerContext, regionKey: string, c
     draft.body,
     extra,
     draft.source === "ai_assistant" ? "ai_assistant" : "editor",
+    previous.body ?? "",
   );
   await prisma.siteRegionDraft.update({
     where: { id: draft.id },
@@ -281,8 +389,8 @@ export async function confirmOpenDraft(ctx: OfficerContext, regionKey: string, c
 
 /** Stage an older confirmed version as a new draft. Does not publish. */
 export async function stageRevisionAsDraft(ctx: OfficerContext, revisionId: string) {
-  if (!canUsePageEditMode(ctx.role)) {
-    throw new Error("Only the Worshipful Master, Secretary, or an admin can revert website edits.");
+  if (!canUsePageEditMode(ctx.role, ctx.canEditSite)) {
+    throw new Error("Only the Worshipful Master, Secretary, an admin, or an account with Web editor can revert website edits.");
   }
   const revision = await prisma.siteRegionRevision.findFirst({
     where: { id: revisionId, lodgeId: ctx.lodgeId },
@@ -300,8 +408,19 @@ export async function stageRevisionAsDraft(ctx: OfficerContext, revisionId: stri
   });
 }
 
+/** Turn Web editor on or off. Does not change the account's role. */
+export async function applyWebEditorGrant(lodgeId: string, userId: string, granted: boolean) {
+  const user = await prisma.user.findFirst({ where: { id: userId, lodgeId } });
+  if (!user) return null;
+  if (user.canEditSite === granted) return user;
+  return prisma.user.update({
+    where: { id: user.id },
+    data: { canEditSite: granted },
+  });
+}
+
 export async function discardOpenDraft(ctx: OfficerContext, regionKey: string) {
-  if (!canUsePageEditMode(ctx.role)) throw new Error("Not allowed.");
+  if (!canUsePageEditMode(ctx.role, ctx.canEditSite)) throw new Error("Not allowed.");
   const ref = parseRegionKey(regionKey);
   if (!ref) return;
   await prisma.siteRegionDraft.updateMany({

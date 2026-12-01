@@ -1,7 +1,8 @@
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getIntegrations, getLodge } from "@/lib/tenant";
-import { canManageRoster, isOfficer } from "@/lib/roles";
+import { canGrantWebEditor, canManageRoster, isOfficer } from "@/lib/roles";
+import { setWebEditorGrant } from "@/lib/site-draft-actions";
 import { requireModule } from "@/lib/modules";
 import { canLocallyEdit } from "@/lib/source-of-truth";
 import { upsertRosterMember, sendRosterPasswordReset } from "@/lib/actions";
@@ -31,6 +32,7 @@ export default async function RosterPage({
     ? members.filter((m) => !m.active).length
     : await prisma.rosterMember.count({ where: { lodgeId: lodge.id, active: false } });
   const canEdit = canManageRoster(session?.user?.role);
+  const canGrant = canGrantWebEditor(session?.user?.role);
   const canInvite = canEdit || isOfficer(session?.user?.role);
   const rosterLocal = canLocallyEdit(getIntegrations(), "roster");
 
@@ -41,9 +43,11 @@ export default async function RosterPage({
     ? await prisma.user.findMany({
         where: { lodgeId: lodge.id, email: { in: emails } },
         select: {
+          id: true,
           email: true,
           passwordHash: true,
           role: true,
+          canEditSite: true,
           lastLoginAt: true,
         },
       })
@@ -87,6 +91,7 @@ export default async function RosterPage({
           Password reset email{sent === "1" ? "" : "s"} sent ({sent}).
         </p>
       )}
+      {String(sp.ok ?? "") ? <p className="flash" role="status">{String(sp.ok)}</p> : null}
       {err && !flash.at && (
         <p className="flash flash-error" role="alert">
           {err}
@@ -239,6 +244,16 @@ export default async function RosterPage({
                           </label>
                           <button type="submit">Save</button>
                         </form>
+                        {canGrant && u ? (
+                          <form className="stack" action={setWebEditorGrant}>
+                            <input type="hidden" name="userId" value={u.id} />
+                            <label className="check-row" htmlFor={`web-editor-${u.id}`}>
+                              <input id={`web-editor-${u.id}`} type="checkbox" name="canEditSite" defaultChecked={u.canEditSite} />
+                              <span>Web editor</span>
+                            </label>
+                            <button type="submit">Save Web editor</button>
+                          </form>
+                        ) : null}
                         <div className="danger-row row-actions">
                           <form action={setRosterActive}>
                             <input type="hidden" name="id" value={m.id} />

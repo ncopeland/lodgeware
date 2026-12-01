@@ -183,7 +183,7 @@ describe("a preview edit does not publish until save", () => {
     assert.equal(JSON.stringify(tenant), before);
     assert.equal(edit.published, false);
     const payload = prepareBuilderSave("secretary", "home.lead", edit, true);
-    assert.ok(payload);
+    if (!payload) throw new Error("confirmed save did not return the draft");
     assert.equal(payload.heroLead, "Draft lead that must not go live");
     assert.equal(edit.published, false);
     assert.equal(JSON.stringify(tenant), before);
@@ -251,6 +251,8 @@ describe("builder preview stays on the public fields", () => {
   it("covers every home settings field and drops private officer and meeting notes", () => {
     const covered = new Set(BUILDER_HOME_REGIONS.flatMap((region) => region.fields));
     for (const field of SECTION_FIELDS.home) assert.ok(covered.has(field.name), field.name);
+    assert.ok(covered.has("officersPublic"));
+    assert.ok(covered.has("pastMastersPublic"));
     assert.ok(covered.has("heroImage"));
     const lines = publicOfficerRows([
       {

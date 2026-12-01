@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmButton } from "@/components/ConfirmButton";
+import { MasonryView } from "@/components/MasonryView";
 import { PublicPageEditor } from "@/components/PublicPageEditor";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
+import { masonryDocumentFromStored } from "@/lib/masonry-document";
 import { SettingsField } from "@/components/SettingsField";
 import { renderSafeMarkdown } from "@/lib/content-sanitize";
 import { draftDiffersFromSaved, pageDraftKey, parsePageDraft } from "@/lib/page-draft";
@@ -312,9 +314,8 @@ export function SiteBuilder({
               );
             }
             if (def.kind === "checkbox") {
-              return homeDraft.homeOfficersList ? (
-                <input key={def.name} type="hidden" name={def.name} value="on" />
-              ) : null;
+              const saved = homeDraft[def.name as keyof BuilderHomeValues] === true;
+              return saved ? <input key={def.name} type="hidden" name={def.name} value="on" /> : null;
             }
             const raw = homeDraft[def.name as keyof BuilderHomeValues];
             return (
@@ -535,26 +536,44 @@ export function SiteBuilder({
     if (!saved) return null;
     const draft = pageDrafts[slug] ?? { title: saved.title, body: saved.body };
     const open = editing === slug;
+    const masonry =
+      slug === "what-is-masonry"
+        ? masonryDocumentFromStored(draft.body, {
+            markdown: draft.body,
+            tiles: [],
+            petition: {
+              before: "Ready to take the next step?",
+              label: `Petition ${data.displayName}`,
+              href: "/join",
+            },
+            jurisdiction: jurisdictionUrl
+              ? {
+                  before: "Learn more from the",
+                  label: data.jurisdictionText || "Grand Lodge",
+                  href: jurisdictionUrl,
+                }
+              : null,
+          })
+        : null;
     return (
       <div className="wrap section">
         <h2 className="builder-page-title">{draft.title || saved.label}</h2>
-        {draft.body ? <SafeMarkdown source={draft.body} /> : <p className="muted">This page has no text yet.</p>}
+        {masonry ? (
+          <MasonryView doc={masonry} />
+        ) : draft.body ? (
+          <SafeMarkdown source={draft.body} />
+        ) : (
+          <p className="muted">This page has no text yet.</p>
+        )}
         {slug === "what-is-masonry" ? (
-          <p className="muted" style={{ marginTop: "1.5rem" }}>
-            Ready to take the next step? <Link href="/join">Petition {data.displayName}</Link>
-            {jurisdictionUrl ? (
-              <>
-                {" · "}
-                Learn more from the{" "}
-                <a href={jurisdictionUrl} target="_blank" rel="noreferrer">
-                  {data.jurisdictionText || "Grand Lodge"}
-                </a>
-              </>
-            ) : null}
-            .
+          <p>
+            <Link className="tap-link" href="/what-is-masonry">
+              Edit blocks and slides on the Masonry page
+            </Link>
+            . Save as a draft there. Confirm publish stays on this page, and Revert to draft loads an earlier version
+            without publishing it.
           </p>
-        ) : null}
-        {open ? (
+        ) : open ? (
           <div ref={editorRef} className="builder-editor" role="region" aria-label={`Edit ${saved.label}`}>
             <PublicPageEditor
               slug={slug}

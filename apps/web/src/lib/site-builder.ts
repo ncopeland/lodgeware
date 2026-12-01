@@ -44,7 +44,7 @@ export const BUILDER_HOME_REGIONS = [
     id: "home.officers",
     label: "Edit officers list",
     saveLabel: "Save officers list",
-    fields: ["heroOfficersTitle", "homeOfficersList"],
+    fields: ["heroOfficersTitle", "homeOfficersList", "officersPublic", "pastMastersPublic"],
   },
   {
     id: "home.since",
@@ -71,6 +71,8 @@ export type BuilderHomeValues = {
   heroLead: string;
   heroOfficersTitle: string;
   homeOfficersList: boolean;
+  officersPublic: boolean;
+  pastMastersPublic: boolean;
   sinceTitle: string;
   sinceBody: string;
 };
@@ -189,7 +191,7 @@ export function prepareBuilderSave<T>(
 }
 
 export function readHomeValues(values: Record<string, string | boolean>): BuilderHomeValues {
-  const text = (key: Exclude<keyof BuilderHomeValues, "homeOfficersList">) =>
+  const text = (key: "heroImage" | "heroImageAlt" | "heroImageCaption" | "heroBadge" | "heroLead" | "heroOfficersTitle" | "sinceTitle" | "sinceBody") =>
     typeof values[key] === "string" ? values[key] : "";
   return {
     heroImage: text("heroImage"),
@@ -199,6 +201,8 @@ export function readHomeValues(values: Record<string, string | boolean>): Builde
     heroLead: text("heroLead"),
     heroOfficersTitle: text("heroOfficersTitle"),
     homeOfficersList: values.homeOfficersList === true,
+    officersPublic: values.officersPublic !== false,
+    pastMastersPublic: values.pastMastersPublic !== false,
     sinceTitle: text("sinceTitle"),
     sinceBody: text("sinceBody"),
   };
@@ -222,6 +226,10 @@ export function withHomeField(
       return { ...values, [name]: value };
     case "homeOfficersList":
       return { ...values, homeOfficersList: value === true };
+    case "officersPublic":
+      return { ...values, officersPublic: value === true };
+    case "pastMastersPublic":
+      return { ...values, pastMastersPublic: value === true };
     default:
       return values;
   }
@@ -241,6 +249,8 @@ export function homeFormFields(values: BuilderHomeValues): Record<string, string
     sinceBody: values.sinceBody,
   };
   if (values.homeOfficersList) fields.homeOfficersList = "on";
+  if (values.officersPublic) fields.officersPublic = "on";
+  if (values.pastMastersPublic) fields.pastMastersPublic = "on";
   return fields;
 }
 

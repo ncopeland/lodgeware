@@ -1,4 +1,5 @@
 import { confirmRegionDraft, discardRegionDraft, revertRegionToDraft } from "@/lib/site-draft-actions";
+import { masonryDocSummary } from "@/lib/masonry-document";
 import { creditHref, visibleCredit } from "@/lib/site-regions";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
 
@@ -33,7 +34,7 @@ export function RegionConfirmList({
                 ) : null}
               </p>
             ) : (
-              <SafeMarkdown source={draft.body || draft.title} />
+              <SafeMarkdown source={masonryDocSummary(draft.body) ?? (draft.body || draft.title)} />
             )}
             <div className="builder-actions">
               <form action={confirmRegionDraft}>
@@ -58,7 +59,7 @@ export function RegionConfirmList({
             {revisions.map((revision) => (
               <li key={revision.id}>
                 <span>
-                  {revision.regionKey}: {revision.summary || revision.title || revision.body.slice(0, 80)}
+                  {revision.regionKey}: {masonryDocSummary(revision.body)?.split("\n")[0] || revision.summary || revision.title || revision.body.slice(0, 80)}
                 </span>
                 <form action={revertRegionToDraft}>
                   <input type="hidden" name="revisionId" value={revision.id} />

@@ -18,6 +18,8 @@ import { getOpenDraft, pageEditState } from "@/lib/site-draft-store";
 import { Providers } from "@/components/Providers";
 import { RegisterSW } from "@/components/RegisterSW";
 import { getModules } from "@/lib/tenant";
+import { resolveTheme, themeStyle } from "@/lib/theme";
+import { EditModeProvider, EditModeToggle } from "@/components/EditMode";
 import "./globals.css";
 
 // Bundled latin fonts (SIL Open Font License). Build does not fetch Google Fonts.
@@ -132,16 +134,13 @@ export default async function RootLayout({
   }
   const modules = lodge ? getModules(lodge) : null;
 
-  const style = lodge
-    ? ({
-        ["--primary" as string]: lodge.primaryColor,
-        ["--accent" as string]: lodge.accentColor,
-        ["--bg" as string]: lodge.bgColor,
-        ["--ink" as string]: lodge.inkColor,
-      } as React.CSSProperties)
-    : undefined;
-
-  const theme = lodge?.primaryColor ?? "#1a2744";
+  const tokens = resolveTheme({
+    theme: tenant?.theme,
+    branding: tenant?.branding,
+    lodge,
+  });
+  const style = themeStyle(tokens) as React.CSSProperties;
+  const theme = tokens.primary;
   const edit = await pageEditState();
   const headerDraft = edit.canEdit && lodge ? await getOpenDraft(lodge.id, "chrome:headerLine") : null;
   const footerDraft = edit.canEdit && lodge ? await getOpenDraft(lodge.id, "chrome:footerLine") : null;
@@ -159,7 +158,7 @@ export default async function RootLayout({
         : "";
 
   return (
-    <html lang="en" className={`${dmSans.variable} ${sourceSerif.variable}`}>
+    <html lang="en" data-theme={tokens.id} className={`${dmSans.variable} ${sourceSerif.variable}`}>
       <head>
         <meta name="theme-color" content={theme} />
         {/* Hotfix: if the address bar carries embedded credentials
@@ -176,6 +175,7 @@ export default async function RootLayout({
       </head>
       <body style={style}>
         <Providers>
+          <EditModeProvider allowed={edit.canEdit} initialMode={edit.mode}>
           <RegisterSW />
           <SiteHeader
             lodgeName={lodge?.name ?? tenant?.name ?? "Lodge"}
@@ -185,12 +185,13 @@ export default async function RootLayout({
             pages={navPages}
             markSrc={safePublicImageSrc(tenant?.branding?.mark) ?? "/brand-mark-72.webp"}
           />
+          {edit.canEdit ? <EditModeToggle /> : null}
           {edit.canEdit ? (
             <Suspense fallback={null}>
               <EditModeBar mode={edit.mode} />
             </Suspense>
           ) : null}
-          {edit.mode === "edit" ? (
+          {edit.canEdit ? (
             <div className="wrap">
               <EditableRegion
                 regionKey="chrome:headerLine"
@@ -208,7 +209,7 @@ export default async function RootLayout({
           <SiteFooter
             footerLine={footerText}
             footerSlot={
-              edit.mode === "edit" ? (
+              edit.canEdit ? (
                 <EditableRegion
                   regionKey="chrome:footerLine"
                   label="footer line"
@@ -225,6 +226,7 @@ export default async function RootLayout({
             jurisdictionLinkText={copy.jurisdictionLinkText}
             showCalendar={modules ? modules.calendar : true}
           />
+          </EditModeProvider>
         </Providers>
       </body>
     </html>

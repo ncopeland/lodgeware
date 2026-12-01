@@ -118,6 +118,36 @@ async function applyAndPersist(
   return update;
 }
 
+/** Patch a few publicCopy keys without rewriting the rest of the tenant. */
+export async function commitPublicCopyPatch(
+  ctx: OfficerContext,
+  patch: Record<string, string>,
+  summary: string,
+) {
+  clearTenantCache();
+  const tenant = loadTenantFile();
+  const next = JSON.parse(JSON.stringify(tenant)) as TenantConfig;
+  next.publicCopy = { ...(next.publicCopy ?? {}) };
+  const copy = next.publicCopy as Record<string, unknown>;
+  for (const [key, value] of Object.entries(patch)) {
+    const cleaned = value.replace(/\0/g, "").trim();
+    if (!cleaned) delete copy[key];
+    else copy[key] = cleaned;
+  }
+  writeTenantAtomic(next);
+  clearTenantCache();
+  await logContentChange({
+    ctx,
+    action: "update_settings",
+    targetType: "settings",
+    targetId: "publicCopy",
+    summary,
+    after: patch,
+  });
+  revalidateEverything();
+  revalidatePath("/gallery");
+}
+
 /** Apply one settings section. Callers must already have checked the officer's role. */
 export async function commitSettingsSection(
   ctx: OfficerContext,

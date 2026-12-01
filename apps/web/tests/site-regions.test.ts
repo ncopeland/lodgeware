@@ -33,6 +33,12 @@ describe("page edit mode is settings officers only", () => {
       assert.equal(canUsePageEditMode(role), false);
     }
   });
+
+  it("lets a granted member edit and still refuses that member after the grant is off", () => {
+    assert.equal(canUsePageEditMode("member", true), true);
+    assert.equal(canUsePageEditMode("member", false), false);
+    assert.equal(canUsePageEditMode("treasurer", true), true);
+  });
 });
 
 describe("a draft stays unpublished until confirm", () => {

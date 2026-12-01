@@ -48,7 +48,8 @@ export default async function JoinPage({
   const stripeOn = lodgeStripeReady(tenant);
   const edit = await pageEditState();
   const joinDraft = edit.canEdit ? await getOpenDraft(lodge.id, "join:joinDescription") : null;
-  const joinIntro = edit.mode === "preview" && joinDraft ? joinDraft.body : (copy.joinDescription ?? "");
+  const publishedIntro = (tenant.publicCopy?.joinDescription ?? "").trim();
+  const joinIntro = edit.mode === "preview" && joinDraft ? joinDraft.body : publishedIntro;
 
   return (
     <div className="wrap section">
@@ -56,7 +57,7 @@ export default async function JoinPage({
       <EditableRegion
         regionKey="join:joinDescription"
         label="join intro"
-        canEdit={edit.mode === "edit"}
+        canEdit={edit.canEdit}
         kind="text"
         body={joinDraft?.body ?? copy.joinDescription ?? ""}
         baseBody={copy.joinDescription ?? ""}

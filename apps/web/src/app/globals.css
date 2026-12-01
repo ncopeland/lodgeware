@@ -92,6 +92,9 @@ a:hover { color: var(--accent); }
   padding: 0.45rem 0.85rem; border-radius: 999px;
 }
 
+[data-theme="celestial"] .nav a[aria-current="page"] {
+  text-decoration-color: #d4af37;
+}
 /* Current page uses the same gold underline as hover, in every theme. */
 .nav a:hover,
 .nav a[aria-current="page"],
@@ -1110,3 +1113,103 @@ button.link-button:disabled { opacity: 0.4; cursor: default; text-decoration: no
 .ledger-list li { border-left: 3px solid var(--line); padding-left: 0.5rem; }
 .ledger-list li.ledger-error { opacity: 0.75; }
 .ledger form.stack { margin-top: 0.5rem; }
+
+.edit-mode-toggle {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(1rem + var(--safe-bottom));
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border-radius: 999px;
+  border: 2px solid var(--accent);
+  background: var(--primary);
+  color: var(--paper);
+  cursor: pointer;
+}
+.edit-mode-toggle:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-width: 860px) {
+  .edit-mode-toggle { bottom: calc(5.25rem + var(--safe-bottom)); }
+}
+
+.masonry-page { display: grid; gap: 1rem; }
+.masonry-callout {
+  margin: 0;
+  padding: 0.9rem 1rem;
+  border-left: 4px solid var(--accent);
+  border-radius: 0.75rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+.masonry-callout h2 { margin-top: 0; }
+.masonry-figure { margin: 0; }
+.masonry-figure img,
+.masonry-pick {
+  display: block;
+  width: min(100%, 40rem);
+  height: auto;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line);
+}
+.masonry-credit a { color: var(--primary); }
+.join-gallery-slide figcaption {
+  padding: 0.75rem 0.9rem 0.9rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+.join-gallery-slide figcaption h3 { margin: 0 0 0.35rem; font-size: 1.15rem; }
+.join-gallery-slide figcaption p { margin: 0.35rem 0 0; }
+form.stack.masonry-form { max-width: none; }
+.masonry-editor { display: grid; gap: 0.75rem; }
+.masonry-block {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  outline: 1px dashed var(--accent);
+  background: var(--paper);
+  color: var(--ink);
+}
+.masonry-slide {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: var(--bg);
+}
+.masonry-block-actions,
+.masonry-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.masonry-editor form.stack button.masonry-quiet {
+  background: var(--paper);
+  color: var(--primary);
+  border: 1px solid var(--primary);
+}
+.masonry-editor form.stack button.masonry-save {
+  background: var(--primary);
+  color: var(--paper);
+}
+.masonry-editor form.stack input,
+.masonry-editor form.stack textarea,
+.masonry-editor form.stack select {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.masonry-block-actions button:focus-visible,
+.masonry-add button:focus-visible,
+.masonry-editor form.stack button.masonry-save:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}

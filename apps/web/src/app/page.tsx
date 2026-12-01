@@ -73,7 +73,7 @@ export default async function HomePage() {
           <EditableRegion
             regionKey="home:heroBadge"
             label="badge"
-            canEdit={edit.mode === "edit"}
+            canEdit={edit.canEdit}
             kind="text"
             body={badgeDraft?.body ?? copy.heroBadge ?? ""}
             baseBody={copy.heroBadge ?? ""}
@@ -88,7 +88,7 @@ export default async function HomePage() {
           <EditableRegion
             regionKey="home:heroLead"
             label="intro"
-            canEdit={edit.mode === "edit"}
+            canEdit={edit.canEdit}
             kind="text"
             body={leadDraft?.body ?? copy.heroLead ?? ""}
             baseBody={copy.heroLead ?? ""}
@@ -223,7 +223,7 @@ export default async function HomePage() {
             <EditableRegion
               regionKey="home:sinceTitle"
               label="history box heading"
-              canEdit={edit.mode === "edit"}
+              canEdit={edit.canEdit}
               kind="text"
               body={sinceTitleDraft?.body ?? copy.sinceTitle ?? ""}
               baseBody={copy.sinceTitle ?? ""}
@@ -233,7 +233,7 @@ export default async function HomePage() {
             <EditableRegion
               regionKey="home:sinceBody"
               label="history box"
-              canEdit={edit.mode === "edit"}
+              canEdit={edit.canEdit}
               kind="text"
               body={sinceBodyDraft?.body ?? copy.sinceBody ?? ""}
               baseBody={copy.sinceBody ?? ""}

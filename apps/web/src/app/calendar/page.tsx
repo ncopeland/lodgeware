@@ -3,6 +3,9 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { getLodge } from "@/lib/tenant";
 import { requireModule } from "@/lib/modules";
+import { EditableRegion } from "@/components/EditableRegion";
+import { CalendarAddEvent, CalendarEventTools } from "@/components/CalendarEventTools";
+import { getOpenDraft, pageEditState } from "@/lib/site-draft-store";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { lodgeDisplayName, getPublicCopy } = await import("@/lib/public-copy");
@@ -105,11 +108,43 @@ export default async function PublicCalendarPage() {
     byMonth.set(key, list);
   }
 
+  const edit = await pageEditState();
+  const titleDraft = edit.canEdit ? await getOpenDraft(lodge.id, "calendarPage:title") : null;
+  const introDraft = edit.canEdit ? await getOpenDraft(lodge.id, "calendarPage:intro") : null;
+  const { getPublicCopy } = await import("@/lib/public-copy");
+  const copy = getPublicCopy();
+  const title =
+    edit.mode === "preview" && titleDraft?.body ? titleDraft.body : copy.calendarTitle || "Calendar of events";
+  const intro =
+    edit.mode === "preview" && introDraft
+      ? introDraft.body
+      : copy.calendarIntro ||
+        `Public calendar for ${lodge.name} No. ${lodge.number}.`;
+
   return (
     <div className="wrap section">
-      <h1>Calendar of events</h1>
+      <EditableRegion
+        regionKey="calendarPage:title"
+        label="calendar heading"
+        canEdit={edit.canEdit}
+        kind="text"
+        body={titleDraft?.body ?? copy.calendarTitle ?? "Calendar of events"}
+        baseBody={copy.calendarTitle ?? "Calendar of events"}
+      >
+        <h1>{title}</h1>
+      </EditableRegion>
+      <EditableRegion
+        regionKey="calendarPage:intro"
+        label="calendar intro"
+        canEdit={edit.canEdit}
+        kind="text"
+        body={introDraft?.body ?? copy.calendarIntro ?? intro}
+        baseBody={copy.calendarIntro ?? intro}
+      >
+        <p className="lead" style={{ maxWidth: "40rem" }}>{intro}</p>
+      </EditableRegion>
+      {edit.canEdit ? <CalendarAddEvent /> : null}
       <p className="lead" style={{ maxWidth: "40rem" }}>
-        Public calendar for {lodge.name} No. {lodge.number}.
         {lodge.statedMeeting ? (
           <>
             {" "}
@@ -177,6 +212,18 @@ export default async function PublicCalendarPage() {
                         {e.location && (
                           <p className="tiny muted">{e.location}</p>
                         )}
+                        {edit.canEdit ? (
+                          <CalendarEventTools
+                            event={{
+                              id: e.id,
+                              title: e.title,
+                              description: e.description ?? "",
+                              kind: e.kind,
+                              startsAt: e.startsAt.toISOString().slice(0, 16),
+                              location: e.location ?? "",
+                            }}
+                          />
+                        ) : null}
                       </div>
                     </li>
                   );

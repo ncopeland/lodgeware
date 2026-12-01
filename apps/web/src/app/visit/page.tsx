@@ -76,7 +76,7 @@ export default async function VisitPage() {
           <EditableRegion
             regionKey="visit:contactLead"
             label="Visit intro"
-            canEdit={edit.mode === "edit"}
+            canEdit={edit.canEdit}
             kind="text"
             body={draft?.body ?? copy.contactLead ?? ""}
             baseBody={copy.contactLead ?? ""}

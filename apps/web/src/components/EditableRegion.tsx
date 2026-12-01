@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
 import { saveRegionDraft } from "@/lib/site-draft-actions";
+import { useEditChrome } from "@/components/EditMode";
 import {
   addPageSection,
   deletePageSection,
@@ -24,12 +25,13 @@ export function EditableRegion({
   sourceLabel = "",
   sourceUrl = "",
   creditDate = "",
+  creditAfter = "",
   children,
 }: {
   regionKey: string;
   label: string;
   canEdit: boolean;
-  kind: "text" | "markdown" | "page" | "gallery";
+  kind: "text" | "markdown" | "page" | "gallery" | "credit";
   title?: string;
   body: string;
   baseTitle?: string;
@@ -37,9 +39,11 @@ export function EditableRegion({
   sourceLabel?: string;
   sourceUrl?: string;
   creditDate?: string;
+  creditAfter?: string;
   children: ReactNode;
 }) {
   const path = usePathname() || "/";
+  const chrome = useEditChrome();
   const [open, setOpen] = useState(false);
   const [draftTitle, setDraftTitle] = useState(title ?? "");
   const [draftBody, setDraftBody] = useState(body);
@@ -52,7 +56,7 @@ export function EditableRegion({
     field?.focus();
   }, [open]);
 
-  if (!canEdit) return <>{children}</>;
+  if (!canEdit || !chrome) return <>{children}</>;
 
   function applySections(next: { heading: string; body: string }[]) {
     setSections(next);
@@ -71,22 +75,22 @@ export function EditableRegion({
             <input type="hidden" name="returnTo" value={path} />
             <input type="hidden" name="baseTitle" value={baseTitle ?? ""} />
             <input type="hidden" name="baseBody" value={baseBody} />
-            {kind === "page" || kind === "gallery" ? (
+            {kind === "page" || kind === "gallery" || kind === "credit" ? (
               <label htmlFor={`${regionKey}-title`}>
-                Title
+                {kind === "credit" ? "Link name" : "Title"}
                 <input
                   id={`${regionKey}-title`}
                   name="title"
                   value={draftTitle}
                   onChange={(e) => setDraftTitle(e.target.value)}
-                  required
+                  required={kind !== "credit"}
                 />
               </label>
             ) : (
               <input type="hidden" name="title" value={draftTitle} />
             )}
             <label htmlFor={`${regionKey}-body`}>
-              {kind === "gallery" ? "Caption" : kind === "text" ? label : "Body"}
+              {kind === "gallery" ? "Caption" : kind === "credit" ? "Text before the link" : kind === "text" ? label : "Body"}
               <textarea
                 id={`${regionKey}-body`}
                 name="body"
@@ -130,6 +134,19 @@ export function EditableRegion({
               <div className="md-preview prose prose-md" aria-label="Draft preview">
                 {draftBody ? <SafeMarkdown source={draftBody} /> : <p className="muted">Nothing to preview yet.</p>}
               </div>
+            ) : null}
+            {kind === "credit" ? (
+              <>
+                <label htmlFor={`${regionKey}-url`}>
+                  Link address
+                  <input id={`${regionKey}-url`} name="sourceUrl" defaultValue={sourceUrl} placeholder="https://" />
+                  <span className="field-help">Visitors see the link name, not this address.</span>
+                </label>
+                <label htmlFor={`${regionKey}-after`}>
+                  Text after the link
+                  <input id={`${regionKey}-after`} name="creditAfter" defaultValue={creditAfter} />
+                </label>
+              </>
             ) : null}
             {kind === "gallery" ? (
               <>

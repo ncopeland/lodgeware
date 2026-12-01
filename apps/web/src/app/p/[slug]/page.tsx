@@ -46,7 +46,7 @@ export default async function CustomPage({ params }: Params) {
       <EditableRegion
         regionKey={`page:${page.slug}`}
         label={page.title}
-        canEdit={edit.mode === "edit"}
+        canEdit={edit.canEdit}
         kind="page"
         title={draft?.title || page.title}
         body={draft?.body ?? page.body}

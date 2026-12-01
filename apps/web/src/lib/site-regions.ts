@@ -3,7 +3,7 @@
  * Pure: a draft is not the public page until confirm is true.
  * Safe for tests and the edge middleware (no database, no fs).
  */
-import { canManageSiteSettings } from "@/lib/roles";
+import { canEditWebSite, canGrantWebEditor } from "@/lib/roles";
 
 export const EDIT_COOKIE = "lw-site-edit";
 
@@ -24,17 +24,35 @@ const COPY_REGIONS = {
 
 export type CopyRegionKey = keyof typeof COPY_REGIONS;
 
+const PAGE_COPY = {
+  "galleryPage:title": "galleryTitle",
+  "galleryPage:intro": "galleryIntro",
+  "galleryPage:allLabel": "galleryAllLabel",
+  "calendarPage:title": "calendarTitle",
+  "calendarPage:intro": "calendarIntro",
+} as const;
+
+export type PageCopyKey = keyof typeof PAGE_COPY;
+
 export type RegionRef =
   | { kind: "page"; key: string; slug: string }
   | { kind: "copy"; key: CopyRegionKey; section: string; field: string }
+  | { kind: "pageCopy"; key: PageCopyKey; field: (typeof PAGE_COPY)[PageCopyKey] }
+  | { kind: "galleryCredit"; key: "galleryPage:credit" }
+  | { kind: "album"; key: string; slug: string }
   | { kind: "gallery"; key: string; id: string };
 
 const PAGE_SLUG = /^[a-z0-9-]{2,60}$/;
+const ALBUM_SLUG = /^[a-z0-9-]{1,80}$/;
 const GALLERY_ID = /^[A-Za-z0-9_-]{1,80}$/;
 
-/** Live edit mode is the Worshipful Master, Secretary, or an admin. */
-export function canUsePageEditMode(role?: string | null): boolean {
-  return canManageSiteSettings(role);
+/** Live edit mode: settings roles, or an account with the Web editor grant. */
+export function canUsePageEditMode(role?: string | null, canEditSite?: boolean | null): boolean {
+  return canEditWebSite(role, canEditSite);
+}
+
+export function canGrantWebEditorPermission(role?: string | null): boolean {
+  return canGrantWebEditor(role);
 }
 
 export function parseEditMode(raw: unknown): EditMode {
@@ -45,6 +63,16 @@ export function parseRegionKey(raw: string): RegionRef | null {
   if (Object.prototype.hasOwnProperty.call(COPY_REGIONS, raw)) {
     const spec = COPY_REGIONS[raw as CopyRegionKey];
     return { kind: "copy", key: raw as CopyRegionKey, section: spec.section, field: spec.field };
+  }
+  if (Object.prototype.hasOwnProperty.call(PAGE_COPY, raw)) {
+    const field = PAGE_COPY[raw as PageCopyKey];
+    return { kind: "pageCopy", key: raw as PageCopyKey, field };
+  }
+  if (raw === "galleryPage:credit") return { kind: "galleryCredit", key: raw };
+  if (raw.startsWith("album:")) {
+    const slug = raw.slice("album:".length);
+    if (!ALBUM_SLUG.test(slug)) return null;
+    return { kind: "album", key: raw, slug };
   }
   if (raw.startsWith("page:")) {
     const slug = raw.slice("page:".length);
@@ -243,6 +271,45 @@ export function visibleCredit(attribution: string | null | undefined, caption?: 
   const description = cleanLine(caption ?? "", 240);
   if (description && withoutUrl) return `${description} · ${withoutUrl}`;
   return description || withoutUrl;
+}
+
+export type GalleryCreditLine = {
+  before: string;
+  linkText: string;
+  href: string | null;
+  after: string;
+  /** What visitors read. The address is not included. */
+  visible: string;
+};
+
+/** Gallery footnote under the photo grid. The URL is stored, not shown. */
+export function galleryCreditLine(input: {
+  before?: string | null;
+  linkText?: string | null;
+  url?: string | null;
+  after?: string | null;
+  plain?: string | null;
+}): GalleryCreditLine {
+  const before = cleanLine(input.before ?? "", 240);
+  const linkText = cleanLine(input.linkText ?? "", 120).replace(/https?:\/\/\S+/gi, "").trim();
+  const after = cleanLine(input.after ?? "", 240);
+  const href = httpsUrl(input.url ?? "");
+  if (href && linkText) {
+    const visible = [before, linkText, after].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+    return { before, linkText, href, after, visible };
+  }
+  const plain = cleanLine(input.plain ?? before, 400).replace(/https?:\/\/\S+/gi, "").trim();
+  return { before: plain, linkText: "", href: null, after: "", visible: plain };
+}
+
+export function renameAlbumItems<T extends { album: string | null }>(
+  items: readonly T[],
+  from: string,
+  to: string,
+): T[] {
+  const next = to.trim();
+  if (!from || !next || next === from) return items.map((item) => ({ ...item }));
+  return items.map((item) => (item.album === from ? { ...item, album: next } : { ...item }));
 }
 
 export function creditHref(attribution: string | null | undefined): string | null {
