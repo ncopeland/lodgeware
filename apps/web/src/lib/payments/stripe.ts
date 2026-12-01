@@ -10,6 +10,7 @@ import type {
   WebhookResult,
 } from "@/lib/payments/types";
 import type { TenantConfig } from "@/lib/tenant";
+import { demoOutboundDisabled } from "@/lib/demo-mode";
 
 export type StripeCheckoutRequest = CheckoutRequest & {
   kind: CheckoutKind;
@@ -38,6 +39,9 @@ export function createStripeProvider(tenant: TenantConfig): PaymentProvider & {
     id: "stripe",
 
     async createCheckout(req: StripeCheckoutRequest): Promise<CheckoutSession> {
+      if (demoOutboundDisabled(process.env)) {
+        throw new Error("Demo mode does not take card payments.");
+      }
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
         customer_email: req.memberEmail || undefined,

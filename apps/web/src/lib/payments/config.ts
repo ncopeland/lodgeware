@@ -2,6 +2,7 @@
 
 import type { TenantConfig } from "@/lib/tenant";
 import type { PayProvider } from "@/lib/payments/types";
+import { demoOutboundDisabled } from "@/lib/demo-mode";
 
 export function getStripeEnvKeys(tenant: TenantConfig) {
   const s = tenant.payments?.providers?.stripe;
@@ -18,6 +19,7 @@ export function getStripeEnvKeys(tenant: TenantConfig) {
 
 /** True when lodge Stripe pipe is on and secret key is present (never use Ilion SaaS keys). */
 export function lodgeStripeReady(tenant: TenantConfig): boolean {
+  if (demoOutboundDisabled(process.env)) return false;
   // Product switch: modules.stripe must be on. Off unless a lodge opts in.
   if (!tenant.modules?.stripe) return false;
   const payments = tenant.payments;

@@ -7,6 +7,7 @@
  */
 import { prisma } from "@/lib/db";
 import { logContentChange } from "@/lib/content-log";
+import { demoSisecToolAllowed } from "@/lib/demo-mode";
 import type { OfficerContext } from "@/lib/officer-auth";
 import { canEditWebSite, isOfficer } from "@/lib/roles";
 import {
@@ -532,6 +533,9 @@ async function runTool(
   } catch {
     throw new Error("Invalid tool arguments");
   }
+  if (!demoSisecToolAllowed(ctx.email, name)) {
+    throw new Error("Demo mode does not use that tool.");
+  }
   switch (name) {
     case "list_pages":
       return listReadablePages(ctx);
@@ -603,7 +607,7 @@ export async function runSisecTurn(
       body: JSON.stringify({
         model: aiModel(),
         messages: apiMessages,
-        tools: SISEC_TOOLS,
+        tools: SISEC_TOOLS.filter((tool) => demoSisecToolAllowed(ctx.email, tool.function.name)),
         tool_choice: "auto",
         temperature: 0.3,
       }),

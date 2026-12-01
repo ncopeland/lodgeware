@@ -3,11 +3,15 @@ import { prisma } from "@/lib/db";
 import { createStripeProvider } from "@/lib/payments/stripe";
 import { getLodge, getModules, loadTenantFile } from "@/lib/tenant";
 import { recordOnlineDuesPayment } from "@/lib/dues-ledger";
+import { demoOutboundDisabled } from "@/lib/demo-mode";
 
 export const runtime = "nodejs";
 
 /** Lodge-owned Stripe webhooks — never Ilion SaaS billing. */
 export async function POST(req: Request) {
+  if (demoOutboundDisabled(process.env)) {
+    return NextResponse.json({ ok: true, ignored: "demo" });
+  }
   const lodge = await getLodge();
   const tenant = loadTenantFile();
   const modules = getModules(lodge);
