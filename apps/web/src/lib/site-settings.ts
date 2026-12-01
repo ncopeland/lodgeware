@@ -194,6 +194,8 @@ export const SECTION_FIELDS: Record<SettingsSectionId, FieldDef[]> = {
     { name: "heroOfficersTitle", label: "Officers list heading", kind: "text", help: "e.g. 2026 Officers. Leave blank to hide the officers list." },
     { name: "homeOfficersList", label: "Show the officers list on the home page", kind: "checkbox",
       help: "When on, the home page shows the officers list under the intro (if a heading is set). When off, the home page never shows it." },
+    { name: "officersPublic", label: "Show current officers", kind: "checkbox" },
+    { name: "pastMastersPublic", label: "Show past masters", kind: "checkbox" },
     { name: "sinceTitle", label: "History box heading", kind: "text", help: "e.g. Since 1901. Both heading and text are needed to show the box." },
     { name: "sinceBody", label: "History box text", kind: "textarea", rows: 3 },
   ],
@@ -205,6 +207,7 @@ export const SECTION_FIELDS: Record<SettingsSectionId, FieldDef[]> = {
     { name: "defaultFeeDollars", label: "Petition fee (dollars)", kind: "money", help: "Filled into the printable PDF. Leave blank to leave it empty." },
     { name: "petitionFeeHelp", label: "Fee help on the petition form", kind: "textarea", rows: 4, help: "Leave blank for the standard wording." },
     { name: "petitionFeeCashNote", label: "How to pay the fee (Join page)", kind: "textarea", rows: 4, help: "Leave blank to reuse the fee help." },
+    { name: "joinDescription", label: "Join page intro", kind: "textarea", rows: 3, help: "Shown under the Join heading. Leave blank for the standard intro." },
   ],
   social: [
     { name: "facebookUrl", label: "Facebook page URL", kind: "url", help: "https://www.facebook.com/… Leave blank for no Facebook links." },
@@ -229,7 +232,7 @@ export const SECTION_FIELDS: Record<SettingsSectionId, FieldDef[]> = {
 const COPY_FIELDS: Partial<Record<SettingsSectionId, (keyof PublicCopy)[]>> = {
   contact: ["contactLead"],
   home: ["heroImageAlt", "heroImageCaption", "heroBadge", "heroLead", "heroOfficersTitle", "sinceTitle", "sinceBody"],
-  join: ["petitionFeeHelp", "petitionFeeCashNote"],
+  join: ["petitionFeeHelp", "petitionFeeCashNote", "joinDescription"],
   social: ["facebookButtonText"],
   appearance: ["headerLine", "footerLine", "titleDefault", "titleTemplate", "metaDescription"],
 };
@@ -242,6 +245,7 @@ const MULTILINE = new Set([
   "sinceBody",
   "petitionFeeHelp",
   "petitionFeeCashNote",
+  "joinDescription",
   "metaDescription",
 ]);
 
@@ -303,6 +307,8 @@ export function currentValues(
     case "home":
       out.heroImage = s(copy.heroImage);
       out.homeOfficersList = tenant.homeOfficersList !== false;
+      out.officersPublic = copy.officersPublic !== false;
+      out.pastMastersPublic = copy.pastMastersPublic !== false;
       break;
     case "join": {
       const p = tenant.petition ?? {};
@@ -531,6 +537,13 @@ export function applySettings(
       if (homeOfficersList !== before.homeOfficersList) {
         if (homeOfficersList) delete next.homeOfficersList;
         else next.homeOfficersList = false;
+      }
+      for (const key of ["officersPublic", "pastMastersPublic"] as const) {
+        const on = bool(form, key);
+        const was = before[key] !== false;
+        if (on === was) continue;
+        if (on) delete copy[key];
+        else copy[key] = false;
       }
       break;
     }

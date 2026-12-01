@@ -26,6 +26,7 @@ import {
   type SettingsSectionId,
 } from "@/lib/site-settings";
 import { GALLERY_MAX_BYTES, detectImageExt, uploadRoot } from "@/lib/public-content";
+import { SITE_BUILDER_PATH, builderReturnBase } from "@/lib/site-builder";
 
 async function requireSettingsEditor(): Promise<OfficerContext> {
   const ctx = await requireOfficer();
@@ -50,13 +51,25 @@ function writeTenantAtomic(next: TenantConfig) {
 function revalidateEverything() {
   revalidatePath("/", "layout");
   revalidatePath("/manifest.webmanifest");
+  revalidatePath(SITE_BUILDER_PATH);
 }
 
-function flashUrl(section: string, ok: boolean, msg?: string) {
+function flashTarget(section: string, ok: boolean, msg: string | undefined, returnTo: unknown) {
+  const base = builderReturnBase(returnTo);
+  if (base === SITE_BUILDER_PATH) {
+    const q = ok
+      ? `saved=${encodeURIComponent(section)}&page=home`
+      : `error=${encodeURIComponent((msg || "Could not save.").slice(0, 240))}&section=${encodeURIComponent(section)}&page=home`;
+    return `${base}?${q}`;
+  }
   const q = ok
     ? `saved=${encodeURIComponent(section)}`
     : `error=${encodeURIComponent((msg || "Could not save.").slice(0, 240))}&section=${encodeURIComponent(section)}`;
   return `/portal/site?${q}#${section}`;
+}
+
+function flashUrl(section: string, ok: boolean, msg?: string) {
+  return flashTarget(section, ok, msg, null);
 }
 
 function effectivePetition() {
@@ -105,10 +118,76 @@ async function applyAndPersist(
   return update;
 }
 
+/** Replace the optional home archive feature. An empty image removes it. */
+export async function commitArchiveFeature(
+  ctx: OfficerContext,
+  feature: { title: string; body: string; image: string; fullImage: string; alt: string; caption: string } | null,
+  summary: string,
+) {
+  clearTenantCache();
+  const tenant = loadTenantFile();
+  const next = JSON.parse(JSON.stringify(tenant)) as TenantConfig;
+  next.publicCopy = { ...(next.publicCopy ?? {}) };
+  if (!feature?.image) delete next.publicCopy.archiveFeature;
+  else next.publicCopy.archiveFeature = feature;
+  writeTenantAtomic(next);
+  clearTenantCache();
+  await logContentChange({
+    ctx,
+    action: "update_settings",
+    targetType: "settings",
+    targetId: "archive",
+    summary,
+    before: { archiveFeature: tenant.publicCopy?.archiveFeature ?? null },
+    after: { archiveFeature: feature },
+  });
+  revalidateEverything();
+}
+
+/** Patch a few publicCopy keys without rewriting the rest of the tenant. */
+export async function commitPublicCopyPatch(
+  ctx: OfficerContext,
+  patch: Record<string, string>,
+  summary: string,
+) {
+  clearTenantCache();
+  const tenant = loadTenantFile();
+  const next = JSON.parse(JSON.stringify(tenant)) as TenantConfig;
+  next.publicCopy = { ...(next.publicCopy ?? {}) };
+  const copy = next.publicCopy as Record<string, unknown>;
+  for (const [key, value] of Object.entries(patch)) {
+    const cleaned = value.replace(/\0/g, "").trim();
+    if (!cleaned) delete copy[key];
+    else copy[key] = cleaned;
+  }
+  writeTenantAtomic(next);
+  clearTenantCache();
+  await logContentChange({
+    ctx,
+    action: "update_settings",
+    targetType: "settings",
+    targetId: "publicCopy",
+    summary,
+    after: patch,
+  });
+  revalidateEverything();
+  revalidatePath("/gallery");
+}
+
+/** Apply one settings section. Callers must already have checked the officer's role. */
+export async function commitSettingsSection(
+  ctx: OfficerContext,
+  section: SettingsSectionId,
+  form: { get(name: string): unknown },
+) {
+  return applyAndPersist(ctx, section, form);
+}
+
 /** One action for every settings section (hidden field "section"). */
 export async function saveSiteSettings(formData: FormData) {
   const section = String(formData.get("section") || "");
-  let target = flashUrl(section, true);
+  const returnTo = formData.get("returnTo");
+  let target = flashTarget(section, true, undefined, returnTo);
   try {
     if (!isSettingsSection(section)) throw new SettingsError("Unknown settings section.");
     const ctx = await requireSettingsEditor();
@@ -116,7 +195,7 @@ export async function saveSiteSettings(formData: FormData) {
   } catch (e) {
     const msg = e instanceof SettingsError ? e.message : "Could not save. Nothing was changed.";
     if (!(e instanceof SettingsError)) console.error("saveSiteSettings failed", e);
-    target = flashUrl(section, false, msg);
+    target = flashTarget(section, false, msg, returnTo);
   }
   redirect(target);
 }

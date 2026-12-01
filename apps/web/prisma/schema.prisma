@@ -85,6 +85,31 @@ model Lodge {
   chatChannels  ChatChannel[]
   chatMessages  ChatMessage[]
   chatReads     ChatChannelRead[]
+  siteDrafts    SiteRegionDraft[]
+  siteRevisions SiteRegionRevision[]
+  mailSettings  MailSettings?
+}
+
+/// Officer mail settings. The SMTP password is stored only as ciphertext.
+model MailSettings {
+  id             String   @id @default(cuid())
+  lodgeId        String   @unique
+  fromName       String   @default("")
+  fromAddress    String   @default("")
+  replyTo        String   @default("")
+  transport      String   @default("")
+  smtpHost       String   @default("")
+  smtpPort       Int      @default(587)
+  smtpSecure     Boolean  @default(false)
+  smtpUser       String   @default("")
+  smtpPassCipher String   @default("")
+  contactRoles   String   @default("")
+  contactExtra   String   @default("")
+  petitionRoles  String   @default("")
+  petitionExtra  String   @default("")
+  updatedAt      DateTime @updatedAt
+
+  lodge Lodge @relation(fields: [lodgeId], references: [id], onDelete: Cascade)
 }
 
 model User {
@@ -96,6 +121,8 @@ model User {
   /// scrypt salt:hash — set via password reset; null = SSO / bootstrap only
   passwordHash String?
   role         String   @default("member") // member | officer | admin | wm|sw|jw|treasurer|secretary|sd|jd
+  /// Per-account Web editor grant. Off until a Worshipful Master, Secretary, or admin turns it on. Does not change role.
+  canEditSite  Boolean  @default(false)
   active       Boolean  @default(true)
   lastLoginAt  DateTime?
   createdAt    DateTime @default(now())
@@ -570,4 +597,44 @@ model SisecPendingChange {
   lodge Lodge @relation(fields: [lodgeId], references: [id], onDelete: Cascade)
 
   @@index([lodgeId, userId, status])
+}
+
+/// Unpublished on-page edit. Public pages keep the last confirmed text.
+model SiteRegionDraft {
+  id        String   @id @default(cuid())
+  lodgeId   String
+  regionKey String
+  title     String   @default("")
+  body      String   @default("")
+  extraJson String   @default("{}")
+  /// draft | published | discarded
+  status    String   @default("draft")
+  /// editor | ai_assistant
+  source    String   @default("editor")
+  authorId  String?
+  /// Published snapshot when this draft was opened.
+  baseJson  String   @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lodge Lodge @relation(fields: [lodgeId], references: [id], onDelete: Cascade)
+
+  @@index([lodgeId, regionKey, status])
+}
+
+/// Confirmed text for one region, newest last. Revert stages an older row as a draft.
+model SiteRegionRevision {
+  id        String   @id @default(cuid())
+  lodgeId   String
+  regionKey String
+  title     String   @default("")
+  body      String   @default("")
+  extraJson String   @default("{}")
+  source    String   @default("editor")
+  summary   String   @default("")
+  createdAt DateTime @default(now())
+
+  lodge Lodge @relation(fields: [lodgeId], references: [id], onDelete: Cascade)
+
+  @@index([lodgeId, regionKey, createdAt])
 }

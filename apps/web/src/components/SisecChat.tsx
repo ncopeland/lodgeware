@@ -82,6 +82,11 @@ function ProposalCard({
       <DiffBlock proposal={proposal} />
       {pending ? (
         <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", marginTop: "0.75rem" }}>
+          {proposal.kind === "page" ? (
+            <a className="btn btn-secondary" href={`/portal/site/builder?region=page:${encodeURIComponent(proposal.targetId)}`}>
+              Open in the page editor
+            </a>
+          ) : null}
           <button type="button" disabled={busy} onClick={() => act("confirm")}>
             Confirm and publish
           </button>

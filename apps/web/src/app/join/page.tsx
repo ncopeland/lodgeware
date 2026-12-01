@@ -5,6 +5,12 @@ import { getLodge, getPetitionConfig, loadTenantFile } from "@/lib/tenant";
 import { lodgeStripeReady } from "@/lib/payments/config";
 import { turnstileSiteKey } from "@/lib/turnstile";
 import { getPublicCopy, lodgeDisplayName } from "@/lib/public-copy";
+import { EditableRegion } from "@/components/EditableRegion";
+import { EditOnly } from "@/components/EditMode";
+import { PageBlocks } from "@/components/PageBlocks";
+import { PetitionOverlayEditor } from "@/components/PetitionOverlayEditor";
+import { eligibilityLines, parsePetitionOverlays } from "@/lib/petition-overlays";
+import { getOpenDraft, pageEditState } from "@/lib/site-draft-store";
 
 export async function generateMetadata(): Promise<Metadata> {
   const tenant = loadTenantFile();
@@ -44,10 +50,29 @@ export default async function JoinPage({
 
   const copy = getPublicCopy(tenant);
   const stripeOn = lodgeStripeReady(tenant);
+  const edit = await pageEditState();
+  const joinDraft = edit.canEdit ? await getOpenDraft(lodge.id, "join:joinDescription") : null;
+  const publishedIntro = (tenant.publicCopy?.joinDescription ?? "").trim();
+  const joinIntro = edit.mode === "preview" && joinDraft ? joinDraft.body : publishedIntro;
+  const overlayDraft = edit.canEdit ? await getOpenDraft(lodge.id, "join:petitionOverlays") : null;
+  const overlaySource = edit.mode === "preview" && overlayDraft ? overlayDraft.body : (copy.petitionOverlays ?? "");
+  const overlays = parsePetitionOverlays(overlaySource);
+  const steps = eligibilityLines(overlays.eligibility);
+  const blocksDraft = edit.canEdit ? await getOpenDraft(lodge.id, "blocks:join") : null;
 
   return (
     <div className="wrap section">
       <h1>Petition to join</h1>
+      <EditableRegion
+        regionKey="join:joinDescription"
+        label="join intro"
+        canEdit={edit.canEdit}
+        kind="text"
+        body={joinDraft?.body ?? copy.joinDescription ?? ""}
+        baseBody={copy.joinDescription ?? ""}
+      >
+        {joinIntro ? <p>{joinIntro}</p> : null}
+      </EditableRegion>
 
       {paid === "1" && (
         <p className="flash" role="status">
@@ -64,14 +89,13 @@ export default async function JoinPage({
       )}
 
       <p className="lead" style={{ maxWidth: "42rem" }}>
-        Two ways to petition {tenant.name} No. {tenant.number}: download{" "}
-        {copy.petitionJurisdictionLabel ?? "the official"}{" "}
-        <strong>Petition for the Degrees of Masonry</strong>, or complete the
-        same questions online. Recommenders and the investigating committee are
-        handled by the lodge after you submit.
-        {stripeOn && petition.feeCheckout !== false
-          ? " " + (copy.petitionFeeStripeNote ?? "Enter a Fee Enclosed amount to pay by card after submit.")
-          : null}
+        {overlays.instructions ||
+          `Two ways to petition ${tenant.name} No. ${tenant.number}: download ${copy.petitionJurisdictionLabel ?? "the official"} Petition for the Degrees of Masonry, or complete the same questions online. Recommenders and the investigating committee are handled by the lodge after you submit.`}
+        {overlays.feeNote
+          ? ` ${overlays.feeNote}`
+          : stripeOn && petition.feeCheckout !== false
+            ? " " + (copy.petitionFeeStripeNote ?? "Enter a Fee Enclosed amount to pay by card after submit.")
+            : null}
       </p>
 
       <div className="grid-2" style={{ marginTop: "1.25rem" }}>
@@ -79,7 +103,7 @@ export default async function JoinPage({
           <article className="card">
             <h2>Download the Petition (PDF)</h2>
             <p>
-              {copy.petitionPdfIntro ?? "Official fillable PDF petition."} Print or fill
+              {overlays.pdfIntro || copy.petitionPdfIntro || "Official fillable PDF petition."} Print or fill
               digitally, then return it to the lodge — in person, via a brother,
               or attach it on the{" "}
               <Link href="/visit#contact">contact form</Link>.
@@ -90,7 +114,7 @@ export default async function JoinPage({
                 href="/api/petition/pdf"
                 download={petition.pdfDownloadName || undefined}
               >
-                {petition.pdfLabel || "Download the Petition (PDF)"}
+                {overlays.pdfButton || petition.pdfLabel || "Download the Petition (PDF)"}
               </a>
             </p>
           </article>
@@ -99,15 +123,9 @@ export default async function JoinPage({
         <article className="card">
           <h2>What happens next</h2>
           <ol className="join-steps">
-            <li>Submit the Petition (PDF or online).</li>
-            <li>
-              {stripeOn && petition.feeCheckout !== false
-                ? "If you entered a fee online, complete Stripe Checkout."
-                : (copy.petitionFeeCashNote ?? copy.petitionFeeHelp ?? "Pay the petition fee to the lodge by cash or check. Online payment is not accepted.")}
-            </li>
-            <li>Investigating committee meets with you.</li>
-            <li>The lodge ballots on your petition.</li>
-            <li>If elected: Entered Apprentice → Fellowcraft → Master Mason.</li>
+            {steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
           </ol>
           <p className="muted" style={{ marginTop: "1rem" }}>
             <Link href="/visit#contact">Contact the lodge</Link> ·{" "}
@@ -133,6 +151,9 @@ export default async function JoinPage({
           <h2>{petition.form.title}</h2>
           <PetitionForm
             form={petition.form}
+            overlays={overlays}
+            submitLabel={overlays.submitLabel || "Submit petition"}
+            confirmation={overlays.confirmation || ""}
             prefills={{
               lodgeName: lodge.name,
               lodgeNumber: lodge.number,
@@ -143,6 +164,21 @@ export default async function JoinPage({
           />
         </article>
       )}
+      {edit.canEdit ? (
+        <EditOnly>
+          <PetitionOverlayEditor form={petition.form} initial={overlayDraft?.body || copy.petitionOverlays || ""} />
+        </EditOnly>
+      ) : null}
+      <PageBlocks
+        regionKey="blocks:join"
+        returnTo="/join"
+        published={copy.joinBlocks ?? ""}
+        draftBody={blocksDraft?.body}
+        canEdit={edit.canEdit}
+        preview={edit.mode === "preview"}
+        gallery={[]}
+        draftId={blocksDraft?.id}
+      />
     </div>
   );
 }

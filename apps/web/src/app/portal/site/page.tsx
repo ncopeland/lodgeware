@@ -16,10 +16,10 @@ import {
   SECTION_FIELDS,
   SETTINGS_SECTIONS,
   currentValues,
-  type FieldDef,
   type LodgeSettingsRow,
   type SettingsSectionId,
 } from "@/lib/site-settings";
+import { SettingsField } from "@/components/SettingsField";
 import { saveSiteSettings, uploadHeroImage } from "@/lib/site-settings-actions";
 import { AffiliationForm } from "@/components/AffiliationForm";
 import { PublicPageEditor } from "@/components/PublicPageEditor";
@@ -62,99 +62,6 @@ const GALLERY_PER_PAGE = 24;
 
 function first(v: string | string[] | undefined) {
   return Array.isArray(v) ? v[0] : v;
-}
-
-function SettingsField({
-  def,
-  value,
-  placeholder,
-}: {
-  def: FieldDef;
-  value: string | boolean | undefined;
-  placeholder?: string;
-}) {
-  const id = `f-${def.name}`;
-  if (def.kind === "checkbox") {
-    return (
-      <label className="check-row" htmlFor={id}>
-        <input id={id} type="checkbox" name={def.name} defaultChecked={value === true} />
-        <span className="check-copy">
-          <strong>{def.label}</strong>
-          {def.help ? <span>{def.help}</span> : null}
-        </span>
-      </label>
-    );
-  }
-  const str = typeof value === "string" ? value : "";
-  const help = def.help ? <span className="field-help">{def.help}</span> : null;
-  if (def.kind === "textarea") {
-    return (
-      <label htmlFor={id}>
-        {def.label}
-        <textarea id={id} name={def.name} rows={def.rows ?? 3} defaultValue={str} placeholder={placeholder} />
-        {help}
-      </label>
-    );
-  }
-  if (def.kind === "select") {
-    return (
-      <label htmlFor={id}>
-        {def.label}
-        <select id={id} name={def.name} defaultValue={str}>
-          {(def.options ?? []).map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-        {help}
-      </label>
-    );
-  }
-  if (def.kind === "color") {
-    return (
-      <label htmlFor={id} className="color-field">
-        {def.label}
-        <span className="color-row">
-          <input id={id} type="color" name={def.name} defaultValue={str.toLowerCase()} />
-          <code>{str}</code>
-        </span>
-      </label>
-    );
-  }
-  const type =
-    def.kind === "email" ? "email" : def.kind === "tel" ? "tel" : def.kind === "url" ? "url" : "text";
-  const extra: Record<string, string> = {};
-  if (def.kind === "zip") {
-    extra.pattern = "\\d{5}(-\\d{4})?";
-    extra.inputMode = "numeric";
-    extra.title = "12345 or 12345-6789";
-  }
-  if (def.kind === "state") {
-    extra.pattern = "[A-Za-z]{2}";
-    extra.maxLength = "2";
-    extra.title = "Two-letter state code";
-  }
-  if (def.kind === "money") {
-    extra.inputMode = "decimal";
-    extra.pattern = "\\$?\\d{1,5}(\\.\\d{1,2})?";
-  }
-  if (def.kind === "url") extra.pattern = "https://.*";
-  return (
-    <label htmlFor={id}>
-      {def.label}
-      <input
-        id={id}
-        type={type}
-        name={def.name}
-        defaultValue={str}
-        required={def.required}
-        placeholder={placeholder}
-        {...extra}
-      />
-      {help}
-    </label>
-  );
 }
 
 function autoPlaceholders(tenant: TenantConfig, lodge: LodgeSettingsRow): Record<string, string> {
@@ -263,6 +170,16 @@ export default async function WebsiteEditorPage({
       <p className="muted">
         Settings and public content for {lodge.name} No. {lodge.number}. Every
         save goes live right away and is logged.
+      </p>
+      <p>
+        <Link className="btn btn-primary builder-open" href="/portal/site/builder">
+          Edit on the page
+        </Link>
+      </p>
+      <p className="muted tiny">
+        Opens a preview of the public pages. Click a section to edit it.
+        Nothing goes live until you save. Gallery, events, and the rest of
+        the settings stay on this form.
       </p>
       <StickyHeaderOffset />
       {savedTitle && !(canSettings && SETTINGS_SECTIONS.some((s) => s.id === saved)) ? (

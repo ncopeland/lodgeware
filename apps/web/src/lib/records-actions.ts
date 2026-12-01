@@ -32,6 +32,7 @@ import {
 import { canLocallyEdit } from "@/lib/source-of-truth";
 import { logContentChange } from "@/lib/content-log";
 import type { OfficerContext } from "@/lib/officer-auth";
+import { SITE_BUILDER_PATH, builderReturnBase, customPageQuery } from "@/lib/site-builder";
 import {
   MINUTES_KINDS,
   PIPELINE_STAGES,
@@ -135,17 +136,18 @@ function fileFrom(fd: FormData): File | null {
 async function run(
   base: string,
   anchor: string | undefined,
-  fn: () => Promise<{ ok: string; anchor?: string }>,
+  fn: () => Promise<{ ok: string; anchor?: string; extra?: Record<string, string> }>,
+  onError?: { extra?: Record<string, string> },
 ): Promise<never> {
   let target: string;
   try {
     const r = await fn();
-    target = flashUrl(base, "ok", r.ok, r.anchor ?? anchor);
+    target = flashUrl(base, "ok", r.ok, r.anchor ?? anchor, r.extra);
   } catch (e) {
     const msg =
       e instanceof RecordError ? e.message : "Could not save. Nothing was changed.";
     if (!(e instanceof RecordError)) console.error("[records]", e);
-    target = flashUrl(base, "err", msg, anchor);
+    target = flashUrl(base, "err", msg, anchor, onError?.extra);
   }
   redirect(target);
 }
@@ -641,7 +643,12 @@ const PAGES_BASE = "/portal/site";
 function revalidatePages(slug?: string) {
   revalidatePath("/", "layout");
   revalidatePath(PAGES_BASE);
+  revalidatePath(SITE_BUILDER_PATH);
   if (slug) revalidatePath(`/p/${slug}`);
+}
+
+function pagesBase(fd: FormData) {
+  return builderReturnBase(fd.get("returnTo"));
 }
 
 async function customPages(lodgeId: string) {
@@ -660,7 +667,9 @@ function pageFields(fd: FormData) {
 }
 
 export async function addCustomPage(fd: FormData) {
-  await run(PAGES_BASE, "custom-pages", async () => {
+  const base = pagesBase(fd);
+  const onBuilder = base === SITE_BUILDER_PATH;
+  await run(base, onBuilder ? undefined : "custom-pages", async () => {
     const ctx = await requireRole(isOfficer);
     const f = pageFields(fd);
     const existing = await customPages(ctx.lodgeId);
@@ -683,14 +692,17 @@ export async function addCustomPage(fd: FormData) {
     revalidatePages(row.slug);
     return {
       ok: `“${row.title}” added${row.published ? ` at /p/${row.slug}` : " as a hidden page"}.`,
-      anchor: `cp-${row.id}`,
+      anchor: onBuilder ? undefined : `cp-${row.id}`,
+      extra: onBuilder ? customPageQuery(row.id) : undefined,
     };
-  });
+  }, onBuilder ? { extra: { page: "home" } } : undefined);
 }
 
 export async function saveCustomPage(fd: FormData) {
   const pageId = id(fd);
-  await run(PAGES_BASE, `cp-${pageId}`, async () => {
+  const base = pagesBase(fd);
+  const onBuilder = base === SITE_BUILDER_PATH;
+  await run(base, onBuilder ? undefined : `cp-${pageId}`, async () => {
     const ctx = await requireRole(isOfficer);
     const p = await prisma.contentPage.findFirst({ where: { id: pageId, lodgeId: ctx.lodgeId, custom: true } });
     if (!p) throw new RecordError("That page no longer exists.");
@@ -702,7 +714,7 @@ export async function saveCustomPage(fd: FormData) {
       if (clash) throw new RecordError(`A page already uses the address /p/${f.slug}.`);
     }
     if (f.title === p.title && f.body === p.body && f.slug === p.slug && f.published === p.published) {
-      return { ok: `“${p.title}”: no changes.` };
+      return { ok: `“${p.title}”: no changes.`, extra: onBuilder ? customPageQuery(p.id) : undefined };
     }
     await prisma.contentPage.update({ where: { id: p.id }, data: f });
     await logContentChange({
@@ -713,8 +725,11 @@ export async function saveCustomPage(fd: FormData) {
     });
     revalidatePages(p.slug);
     if (f.slug !== p.slug) revalidatePath(`/p/${f.slug}`);
-    return { ok: `“${f.title}” saved.${f.published ? "" : " It is hidden from the public site."}` };
-  });
+    return {
+      ok: `“${f.title}” saved.${f.published ? "" : " It is hidden from the public site."}`,
+      extra: onBuilder ? customPageQuery(p.id) : undefined,
+    };
+  }, onBuilder ? { extra: customPageQuery(pageId) } : undefined);
 }
 
 export async function setCustomPageVisible(fd: FormData) {
@@ -768,7 +783,9 @@ export async function moveCustomPage(fd: FormData) {
 /** Delete a custom page. The full title/body is kept in the change log. */
 export async function deleteCustomPage(fd: FormData) {
   const pageId = id(fd);
-  await run(PAGES_BASE, "custom-pages", async () => {
+  const base = pagesBase(fd);
+  const onBuilder = base === SITE_BUILDER_PATH;
+  await run(base, onBuilder ? undefined : "custom-pages", async () => {
     const ctx = await requireRole(isOfficer);
     const p = await prisma.contentPage.findFirst({ where: { id: pageId, lodgeId: ctx.lodgeId, custom: true } });
     if (!p) throw new RecordError("That page no longer exists.");
@@ -779,8 +796,11 @@ export async function deleteCustomPage(fd: FormData) {
       before: { slug: p.slug, title: p.title, body: p.body, published: p.published, sortOrder: p.sortOrder },
     });
     revalidatePages(p.slug);
-    return { ok: `“${p.title}” deleted. Its text is kept in the change log.` };
-  });
+    return {
+      ok: `“${p.title}” deleted. Its text is kept in the change log.`,
+      extra: onBuilder ? { page: "home" } : undefined,
+    };
+  }, onBuilder ? { extra: customPageQuery(pageId) } : undefined);
 }
 
 /* ---------------------- Dues refunds and corrections ---------------------- */

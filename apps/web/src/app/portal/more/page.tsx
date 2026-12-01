@@ -16,6 +16,7 @@ export default async function PortalMorePage() {
     { href: "/portal/trestleboard", title: "Trestleboard", hint: "Announcements", show: modules.trestleboard },
     { href: "/portal/calendar", title: "Calendar", hint: "Meetings & events", show: modules.calendar },
     { href: "/portal/site", title: "Website", hint: "Public pages, gallery, and events", show: officer },
+    { href: "/portal/mail", title: "Email", hint: "Sender, recipients, and a test message", show: officer },
     { href: "/portal/sisec", title: "SISec", hint: "Super Intelligent Secretary", show: officer && modules.ai_assistant },
     { href: "/portal/minutes", title: "Minutes", hint: "Meeting archive", show: modules.minutes },
     { href: "/portal/bylaws", title: "Bylaws", hint: "Governing documents · members only", show: true },

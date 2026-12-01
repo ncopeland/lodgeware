@@ -41,8 +41,25 @@ export type PublicCopy = {
   petitionFeeCashNote?: string;
   petitionFeeStripeNote?: string;
   galleryTitle?: string;
+  /** Label on the gallery “all photos” filter. Blank uses “All photos”. */
+  galleryAllLabel?: string;
   joinDescription?: string;
   calendarDescription?: string;
+  /** Public calendar heading. Blank uses “Calendar of events”. */
+  calendarTitle?: string;
+  /** Public calendar intro. Blank uses the sentence built from the meeting schedule. */
+  calendarIntro?: string;
+  /** JSON overlays for petition labels. Field names are not stored here as form names. */
+  petitionOverlays?: string;
+  petitionSubmitLabel?: string;
+  petitionConfirmation?: string;
+  /** Extra blocks JSON for a public page. Blank means no extra blocks. */
+  homeBlocks?: string;
+  visitBlocks?: string;
+  galleryBlocks?: string;
+  joinBlocks?: string;
+  calendarBlocks?: string;
+  heroImageCredit?: string;
   remittanceHelp?: string;
   /** Optional gallery footnote (for example a photo credit). Omitted = no footnote. */
   galleryCredit?: string;
@@ -58,6 +75,10 @@ export type PublicCopy = {
   visitLocationCredit?: string;
   /** Heading for an optional home-page officers list (e.g. “2026 Officers”). Omitted = no list. */
   heroOfficersTitle?: string;
+  /** Home officers list. Omitted means shown. */
+  officersPublic?: boolean;
+  /** Home past-masters list. Omitted means shown. */
+  pastMastersPublic?: boolean;
   /** Root-relative path to a home-page hero image. When set, used instead of the first gallery photo. */
   heroImage?: string;
   heroImageAlt?: string;

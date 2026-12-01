@@ -8,6 +8,12 @@ import {
   telHref,
 } from "@/lib/public-copy";
 import { prisma } from "@/lib/db";
+import { EditableRegion } from "@/components/EditableRegion";
+import { EditOnly } from "@/components/EditMode";
+import { PageBlocks } from "@/components/PageBlocks";
+import { PictureEditor } from "@/components/PictureEditor";
+import { listGallery } from "@/lib/public-content";
+import { getOpenDraft, pageEditState } from "@/lib/site-draft-store";
 
 export const dynamic = "force-dynamic";
 
@@ -54,18 +60,50 @@ export default async function HomePage() {
     copy.facebookButtonText?.trim() || "Visit us on Facebook";
   const showInlineFacebook = showInlineFacebookLink(facebookUrl, copy.facebookLinkText);
   const showContact = tenant.contact?.public === true;
+  const edit = await pageEditState();
+  const leadDraft = edit.canEdit ? await getOpenDraft(lodge.id, "home:heroLead") : null;
+  const badgeDraft = edit.canEdit ? await getOpenDraft(lodge.id, "home:heroBadge") : null;
+  const sinceTitleDraft = edit.canEdit ? await getOpenDraft(lodge.id, "home:sinceTitle") : null;
+  const sinceBodyDraft = edit.canEdit ? await getOpenDraft(lodge.id, "home:sinceBody") : null;
+  const shownLead = edit.mode === "preview" && leadDraft ? leadDraft.body : lead;
+  const shownBadge = edit.mode === "preview" && badgeDraft ? badgeDraft.body : (copy.heroBadge ?? "");
+  const shownSinceTitle = edit.mode === "preview" && sinceTitleDraft ? sinceTitleDraft.body : (copy.sinceTitle ?? "");
+  const shownSinceBody = edit.mode === "preview" && sinceBodyDraft ? sinceBodyDraft.body : (copy.sinceBody ?? "");
+  const gallery = edit.canEdit ? (await listGallery(lodge.id)).flatMap((item) => {
+    const src = safePublicImageSrc(item.imagePath);
+    return src ? [{ src, label: item.title }] : [];
+  }) : [];
+  const blocksDraft = edit.canEdit ? await getOpenDraft(lodge.id, "blocks:home") : null;
 
   return (
     <div className="wrap">
       <section className="hero">
         <div>
-          {copy.heroBadge ? <p className="badge">{copy.heroBadge}</p> : null}
+          <EditableRegion
+            regionKey="home:heroBadge"
+            label="badge"
+            canEdit={edit.canEdit}
+            kind="text"
+            body={badgeDraft?.body ?? copy.heroBadge ?? ""}
+            baseBody={copy.heroBadge ?? ""}
+          >
+            {shownBadge ? <p className="badge">{shownBadge}</p> : null}
+          </EditableRegion>
           <h1>
             {lodge.name}
             <br />
             No. {lodge.number}
           </h1>
-          <p className="lead">{lead}</p>
+          <EditableRegion
+            regionKey="home:heroLead"
+            label="intro"
+            canEdit={edit.canEdit}
+            kind="text"
+            body={leadDraft?.body ?? copy.heroLead ?? ""}
+            baseBody={copy.heroLead ?? ""}
+          >
+            <p className="lead">{shownLead}</p>
+          </EditableRegion>
           {showHomeOfficers && copy.heroOfficersTitle && officers.length > 0 ? (
             <div className="hero-officers">
               <h2>{copy.heroOfficersTitle}</h2>
@@ -136,10 +174,24 @@ export default async function HomePage() {
           />
           <figcaption>
             {heroCaption}
+            {copy.heroImageCredit ? ` · ${copy.heroImageCredit}` : ""}
             {copy.heroCaptionSuffix ? ` ${copy.heroCaptionSuffix}` : ""}{" "}
             <Link href="/gallery">See gallery</Link>
           </figcaption>
         </figure>
+        ) : null}
+        {edit.canEdit ? (
+          <EditOnly>
+          <PictureEditor
+            regionKey="home:heroPicture"
+            returnTo="/"
+            label="home picture"
+            image={heroSrc ?? ""}
+            alt={heroAlt}
+            caption={heroCaption}
+            gallery={gallery}
+          />
+          </EditOnly>
         ) : null}
       </section>
 
@@ -167,6 +219,22 @@ export default async function HomePage() {
           </figure>
         </section>
       ) : null}
+      {edit.canEdit ? (
+        <EditOnly>
+        <PictureEditor
+          regionKey="home:archiveFeature"
+          returnTo="/"
+          label="archive picture"
+          image={archive?.image ?? ""}
+          alt={archive?.alt ?? ""}
+          caption={archive?.caption ?? ""}
+          title={archive?.title ?? ""}
+          text={archive?.body ?? ""}
+          showStory
+          gallery={gallery}
+        />
+        </EditOnly>
+      ) : null}
 
       <section className="section grid-2">
         <article className="card">
@@ -189,10 +257,28 @@ export default async function HomePage() {
             )}
           </p>
         </article>
-        {copy.sinceTitle && copy.sinceBody ? (
+        {shownSinceTitle && shownSinceBody ? (
           <article className="card">
-            <h2>{copy.sinceTitle}</h2>
-            <p>{copy.sinceBody}</p>
+            <EditableRegion
+              regionKey="home:sinceTitle"
+              label="history box heading"
+              canEdit={edit.canEdit}
+              kind="text"
+              body={sinceTitleDraft?.body ?? copy.sinceTitle ?? ""}
+              baseBody={copy.sinceTitle ?? ""}
+            >
+              <h2>{shownSinceTitle}</h2>
+            </EditableRegion>
+            <EditableRegion
+              regionKey="home:sinceBody"
+              label="history box"
+              canEdit={edit.canEdit}
+              kind="text"
+              body={sinceBodyDraft?.body ?? copy.sinceBody ?? ""}
+              baseBody={copy.sinceBody ?? ""}
+            >
+              <p>{shownSinceBody}</p>
+            </EditableRegion>
             <p>
               <Link href="/history">Read our history →</Link>
             </p>
@@ -209,6 +295,16 @@ export default async function HomePage() {
           </article>
         )}
       </section>
+      <PageBlocks
+        regionKey="blocks:home"
+        returnTo="/"
+        published={copy.homeBlocks ?? ""}
+        draftBody={blocksDraft?.body}
+        canEdit={edit.canEdit}
+        preview={edit.mode === "preview"}
+        gallery={gallery}
+        draftId={blocksDraft?.id}
+      />
     </div>
   );
 }

@@ -2,6 +2,12 @@ import { prisma } from "@/lib/db";
 import { getLodge } from "@/lib/tenant";
 import type { Metadata } from "next";
 import { getPublicCopy } from "@/lib/public-copy";
+import { EditableRegion } from "@/components/EditableRegion";
+import { EditOnly } from "@/components/EditMode";
+import { PageBlocks } from "@/components/PageBlocks";
+import { saveRegionDraft } from "@/lib/site-draft-actions";
+import { listOpenDrafts, pageEditState } from "@/lib/site-draft-store";
+import { creditHref, galleryCreditLine } from "@/lib/site-regions";
 import {
   arrangeAlbumOptions,
   DEFAULT_PER_PAGE,
@@ -25,6 +31,9 @@ export default async function GalleryPage({
 }) {
   const lodge = await getLodge();
   const copy = getPublicCopy();
+  const edit = await pageEditState();
+  const drafts = edit.canEdit ? await listOpenDrafts(lodge.id) : [];
+  const draftByRegion = new Map(drafts.map((draft) => [draft.regionKey, draft]));
   const query = parseGalleryQuery((await searchParams) || {});
 
   const grouped = await prisma.galleryItem.groupBy({
@@ -81,34 +90,106 @@ export default async function GalleryPage({
       album: opts.album === undefined ? selected?.slug ?? null : opts.album,
     });
 
+  const preview = edit.mode === "preview";
+  const titleDraft = draftByRegion.get("galleryPage:title");
+  const introDraft = draftByRegion.get("galleryPage:intro");
+  const allDraft = draftByRegion.get("galleryPage:allLabel");
+  const creditDraft = draftByRegion.get("galleryPage:credit");
+  const galleryTitle = (preview && titleDraft ? titleDraft.body : copy.galleryTitle) || "Gallery";
+  const galleryIntro =
+    (preview && introDraft ? introDraft.body : copy.galleryIntro) || "Photographs from the lodge.";
+  const allLabel = (preview && allDraft?.body ? allDraft.body : copy.galleryAllLabel) || "All photos";
+  let creditExtra: { url?: string; after?: string } = {};
+  try {
+    creditExtra = JSON.parse(creditDraft?.extraJson || "{}") as { url?: string; after?: string };
+  } catch {
+    creditExtra = {};
+  }
+  const credit = galleryCreditLine(
+    preview && creditDraft
+      ? {
+          before: creditDraft.body,
+          linkText: creditDraft.title,
+          url: creditExtra.url,
+          after: creditExtra.after,
+        }
+      : {
+          before: copy.galleryCreditBefore,
+          linkText: copy.galleryCreditLinkText,
+          url: copy.galleryCreditUrl,
+          after: copy.galleryCreditAfter,
+          plain: copy.galleryCredit,
+        },
+  );
+
   return (
     <div className="wrap section">
-      <h1>{copy.galleryTitle ?? "Gallery"}</h1>
-      <p className="muted" style={{ maxWidth: "40rem" }}>
-        {copy.galleryIntro ?? "Photographs from the lodge."}
-      </p>
+      <EditableRegion
+        regionKey="galleryPage:title"
+        label="gallery heading"
+        canEdit={edit.canEdit}
+        kind="text"
+        body={titleDraft?.body ?? copy.galleryTitle ?? "Gallery"}
+        baseBody={copy.galleryTitle ?? "Gallery"}
+      >
+        <h1>{galleryTitle}</h1>
+      </EditableRegion>
+      <EditableRegion
+        regionKey="galleryPage:intro"
+        label="gallery intro"
+        canEdit={edit.canEdit}
+        kind="text"
+        body={introDraft?.body ?? copy.galleryIntro ?? "Photographs from the lodge."}
+        baseBody={copy.galleryIntro ?? "Photographs from the lodge."}
+      >
+        <p className="muted" style={{ maxWidth: "40rem" }}>
+          {galleryIntro}
+        </p>
+      </EditableRegion>
 
       {albums.length > 0 ? (
         <nav className="gallery-albums" aria-label="Album filters">
-          <a
-            href={galleryHref({ per: query.per })}
-            className={!query.albumSlug ? "is-active" : undefined}
-            aria-current={!query.albumSlug ? "page" : undefined}
+          <EditableRegion
+            regionKey="galleryPage:allLabel"
+            label="all-photos label"
+            canEdit={edit.canEdit}
+            kind="text"
+            body={allDraft?.body ?? copy.galleryAllLabel ?? "All photos"}
+            baseBody={copy.galleryAllLabel ?? "All photos"}
           >
-            All photos
-            <span className="tiny muted"> ({totalAll})</span>
-          </a>
-          {albums.map((album) => (
             <a
-              key={album.slug}
-              href={galleryHref({ per: query.per, album: album.slug })}
-              className={selected?.slug === album.slug ? "is-active" : undefined}
-              aria-current={selected?.slug === album.slug ? "page" : undefined}
+              href={galleryHref({ per: query.per })}
+              className={!query.albumSlug ? "is-active" : undefined}
+              aria-current={!query.albumSlug ? "page" : undefined}
             >
-              {album.name}
-              <span className="tiny muted"> ({album.count})</span>
+              {allLabel}
+              <span className="tiny muted"> ({totalAll})</span>
             </a>
-          ))}
+          </EditableRegion>
+          {albums.map((album) => {
+            const albumDraft = draftByRegion.get(`album:${album.slug}`);
+            const albumName = preview && albumDraft?.body ? albumDraft.body : album.name;
+            return (
+              <EditableRegion
+                key={album.slug}
+                regionKey={`album:${album.slug}`}
+                label={`album ${album.name}`}
+                canEdit={edit.canEdit}
+                kind="text"
+                body={albumDraft?.body ?? album.name}
+                baseBody={album.name}
+              >
+                <a
+                  href={galleryHref({ per: query.per, album: album.slug })}
+                  className={selected?.slug === album.slug ? "is-active" : undefined}
+                  aria-current={selected?.slug === album.slug ? "page" : undefined}
+                >
+                  {albumName}
+                  <span className="tiny muted"> ({album.count})</span>
+                </a>
+              </EditableRegion>
+            );
+          })}
         </nav>
       ) : null}
 
@@ -165,15 +246,25 @@ export default async function GalleryPage({
               />
             </a>
             <figcaption>
-              <strong>{item.title}</strong>
-              <br />
-              {item.caption}
-              {item.attribution && (
-                <>
-                  <br />
-                  <span className="tiny muted">{item.attribution}</span>
-                </>
-              )}
+              <GalleryFigure
+                item={item}
+                canEdit={edit.canEdit}
+                preview={edit.mode === "preview"}
+                draft={draftByRegion.get(`gallery:${item.id}`) ?? null}
+              />
+              {edit.canEdit ? (
+                <EditOnly>
+                <form action={saveRegionDraft}>
+                  <input type="hidden" name="regionKey" value={`gallery:${item.id}`} />
+                  <input type="hidden" name="returnTo" value="/gallery" />
+                  <input type="hidden" name="baseBody" value={item.caption ?? ""} />
+                  <input type="hidden" name="body" value={item.caption ?? ""} />
+                  <input type="hidden" name="title" value={item.title} />
+                  <input type="hidden" name="remove" value="yes" />
+                  <button type="submit">Remove photo</button>
+                </form>
+                </EditOnly>
+              ) : null}
             </figcaption>
           </figure>
         ))}
@@ -187,20 +278,130 @@ export default async function GalleryPage({
         />
       ) : null}
 
-      {copy.galleryCreditUrl && copy.galleryCreditLinkText ? (
-        <p className="tiny muted" style={{ marginTop: "1.5rem" }}>
-          {copy.galleryCreditBefore ? `${copy.galleryCreditBefore} ` : null}
-          <a href={copy.galleryCreditUrl} target="_blank" rel="noreferrer">
-            {copy.galleryCreditLinkText}
-          </a>
-          {copy.galleryCreditAfter ?? ""}
-        </p>
-      ) : copy.galleryCredit ? (
-        <p className="tiny muted" style={{ marginTop: "1.5rem" }}>
-          {copy.galleryCredit}
-        </p>
+      {edit.canEdit ? (
+        <EditOnly>
+        <form className="stack" action={saveRegionDraft}>
+          <input type="hidden" name="regionKey" value="gallery:new" />
+          <input type="hidden" name="returnTo" value="/gallery" />
+          <h2>Add a photo</h2>
+          <label>
+            Title
+            <input name="title" required />
+          </label>
+          <label>
+            Caption
+            <input name="body" />
+          </label>
+          <label>
+            Image
+            <input name="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required />
+          </label>
+          <button type="submit">Save new photo as draft</button>
+        </form>
+        </EditOnly>
       ) : null}
+      <PageBlocks
+        regionKey="blocks:gallery"
+        returnTo="/gallery"
+        published={copy.galleryBlocks ?? ""}
+        draftBody={draftByRegion.get("blocks:gallery")?.body}
+        canEdit={edit.canEdit}
+        preview={edit.mode === "preview"}
+        gallery={[]}
+        draftId={draftByRegion.get("blocks:gallery")?.id}
+      />
+      <EditableRegion
+        regionKey="galleryPage:credit"
+        label="gallery credit"
+        canEdit={edit.canEdit}
+        kind="credit"
+        title={creditDraft?.title ?? copy.galleryCreditLinkText ?? ""}
+        body={creditDraft?.body ?? copy.galleryCreditBefore ?? copy.galleryCredit ?? ""}
+        baseTitle={copy.galleryCreditLinkText ?? ""}
+        baseBody={copy.galleryCreditBefore ?? copy.galleryCredit ?? ""}
+        sourceUrl={creditExtra.url || copy.galleryCreditUrl || ""}
+        creditAfter={creditExtra.after || copy.galleryCreditAfter || ""}
+      >
+        {credit.visible ? (
+          <p className="tiny muted" style={{ marginTop: "1.5rem" }}>
+            {credit.href && credit.linkText ? (
+              <>
+                {credit.before ? `${credit.before} ` : null}
+                <a href={credit.href} target="_blank" rel="noreferrer">
+                  {credit.linkText}
+                </a>
+                {credit.after ? ` ${credit.after}` : null}
+              </>
+            ) : (
+              credit.visible
+            )}
+          </p>
+        ) : null}
+      </EditableRegion>
     </div>
+  );
+}
+
+function GalleryFigure({
+  item,
+  canEdit,
+  preview,
+  draft,
+}: {
+  item: { id: string; title: string; caption: string | null; attribution: string | null };
+  canEdit: boolean;
+  preview: boolean;
+  draft: { id: string; title: string; body: string; extraJson: string } | null;
+}) {
+  let extra: { attribution?: string; pendingFile?: string } = {};
+  try {
+    extra = JSON.parse(draft?.extraJson || "{}") as { attribution?: string; pendingFile?: string };
+  } catch {
+    extra = {};
+  }
+  const title = preview && draft?.title ? draft.title : item.title;
+  const caption = preview && draft ? draft.body : item.caption;
+  const attribution = preview && extra.attribution ? extra.attribution : item.attribution;
+  const href = creditHref(attribution);
+  const source = (attribution ?? "").replace(/https?:\/\/\S+\s*$/i, "").replace(/[,\s]+$/g, "").trim();
+  return (
+    <EditableRegion
+      regionKey={`gallery:${item.id}`}
+      label="photo"
+      canEdit={canEdit}
+      kind="gallery"
+      title={draft?.title || item.title}
+      body={draft?.body ?? item.caption ?? ""}
+      baseTitle={item.title}
+      baseBody={item.caption ?? ""}
+      sourceLabel={source}
+      sourceUrl={href ?? ""}
+    >
+      <strong>{title}</strong>
+      {caption ? (
+        <>
+          <br />
+          {caption}
+        </>
+      ) : null}
+      {source ? (
+        <>
+          <br />
+          <span className="tiny muted">
+            {href ? (
+              <a href={href} target="_blank" rel="noopener noreferrer">
+                {source}
+              </a>
+            ) : (
+              source
+            )}
+          </span>
+        </>
+      ) : null}
+      {canEdit && extra.pendingFile ? (
+        <span className="tiny"> A replacement image is staged until you confirm.</span>
+      ) : null}
+    </EditableRegion>
   );
 }
 

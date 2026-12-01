@@ -42,6 +42,8 @@ export type TenantConfig = {
   city: string;
   state: string;
   timezone: string;
+  /** Named site theme. "celestial" ignores lodge branding colors. Omitted uses parchment. */
+  theme?: string;
   branding: {
     primary: string;
     accent: string;

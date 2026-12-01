@@ -66,6 +66,19 @@ export function canManageSiteSettings(role?: string | null) {
   return role === "secretary" || role === "wm" || role === "admin";
 }
 
+/**
+ * On-page Web editor: the settings roles, or any account with the separate
+ * canEditSite grant. The grant does not change the role.
+ */
+export function canEditWebSite(role?: string | null, canEditSite?: boolean | null) {
+  return canManageSiteSettings(role) || canEditSite === true;
+}
+
+/** Who may turn Web editor on or off. Role codes are not changed by this. */
+export function canGrantWebEditor(role?: string | null) {
+  return canManageSiteSettings(role);
+}
+
 export function canManageOfficers(role?: string | null) {
   return role === "wm" || role === "sw" || role === "secretary" || role === "admin";
 }

@@ -6,6 +6,8 @@ import { siteBaseUrl } from "@/lib/site-url";
 import { getPublicCopy, lodgeDisplayName } from "@/lib/public-copy";
 import type { ContactAttachment } from "@/lib/contact-attachments";
 import { sendSmtp } from "@/lib/smtp";
+import { mailKillReason, type ResolvedMail } from "@/lib/mail-settings";
+import { loadResolvedMail } from "@/lib/mail-runtime";
 
 export function contactDeliveryAddress(): string {
   const configured =
@@ -55,7 +57,17 @@ export function mailTransport(): MailTransport {
 }
 
 export function mailConfigured(): boolean {
+  if (mailKillReason(process.env)) return false;
   return mailTransport() !== "none";
+}
+
+async function officerMailPlan(): Promise<ResolvedMail | null> {
+  if (mailKillReason(process.env)) return null;
+  try {
+    return await loadResolvedMail();
+  } catch {
+    return null;
+  }
 }
 
 export const VISITOR_MAIL_UNAVAILABLE =
@@ -74,8 +86,9 @@ export async function sendContactMail(opts: {
   ua?: string;
   attachments?: ContactAttachment[];
 }): Promise<void> {
-  const to = contactDeliveryAddress();
-  const from = contactFromAddress();
+  const plan = await officerMailPlan();
+  const to = plan?.contactTo.join(", ") || contactDeliveryAddress();
+  const from = plan?.fromAddress || contactFromAddress();
   const copy = getPublicCopy();
   const subject = `${copy.contactSubjectPrefix ?? lodgeDisplayName() + ' contact'}: ${opts.name.slice(0, 60)}`;
   const textBody = [
@@ -98,7 +111,7 @@ export async function sendContactMail(opts: {
   const boundary = `lw_${randomBytes(12).toString("hex")}`;
 
   const headers = [
-    `From: ${(getPublicCopy().contactFromName ?? lodgeDisplayName() + ' Website').replace(/[\r\n"]/g, '')} <${from}>`,
+    `From: ${(plan?.fromName || getPublicCopy().contactFromName || lodgeDisplayName() + " Website").replace(/[\r\n"]/g, "")} <${from}>`,
     `To: <${to}>`,
     `Reply-To: ${safeName} <${opts.email}>`,
     `Subject: ${encodeSubject(subject.replace(/[\r\n]/g, ""))}`,
@@ -156,7 +169,26 @@ async function deliverMail(
   envelopeFrom: string,
   envelopeTo: string[],
 ): Promise<void> {
-  const transport = mailTransport();
+  const kill = mailKillReason(process.env);
+  if (kill === "host") throw new Error("Outbound email is turned off by the host.");
+  if (kill === "demo") throw new Error("Demo mode does not send email.");
+  const plan = await officerMailPlan();
+  if (plan?.transport === "smtp" && plan.smtpHost) {
+    await sendSmtp({
+      envelopeFrom,
+      envelopeTo,
+      payload,
+      settings: {
+        host: plan.smtpHost,
+        port: plan.smtpPort,
+        secure: plan.smtpSecure,
+        user: plan.smtpUser,
+        pass: plan.smtpPass,
+      },
+    });
+    return;
+  }
+  const transport = plan?.transport ?? mailTransport();
   if (transport === "smtp") {
     await sendSmtp({ envelopeFrom, envelopeTo, payload });
     return;
@@ -197,8 +229,9 @@ export async function sendPlainMail(opts: {
   text: string;
   fromName?: string;
 }): Promise<void> {
-  const from = contactFromAddress();
-  const fromName = (opts.fromName || "LodgeWare").replace(/[\r\n"]/g, "");
+  const plan = await officerMailPlan();
+  const from = plan?.fromAddress || contactFromAddress();
+  const fromName = (opts.fromName || plan?.fromName || "LodgeWare").replace(/[\r\n"]/g, "");
   const headers = [
     `From: ${fromName} <${from}>`,
     `To: <${opts.to}>`,
@@ -250,8 +283,9 @@ export async function sendPetitionMail(opts: {
   ip?: string;
   ua?: string;
 }): Promise<void> {
-  const to = contactDeliveryAddress();
-  const from = contactFromAddress();
+  const plan = await officerMailPlan();
+  const to = plan?.petitionTo.join(", ") || contactDeliveryAddress();
+  const from = plan?.fromAddress || contactFromAddress();
   const lodgeBit = opts.subjectLodge || "Lodge";
   const subject = `${lodgeBit} petition: ${opts.name.slice(0, 60)}`;
   const textBody = [
@@ -264,7 +298,7 @@ export async function sendPetitionMail(opts: {
   const safeName = opts.name.replace(/[\r\n"]/g, "");
   const safeEmail = (opts.email ?? "").replace(/[\r\n<>]/g, "").trim();
   const headers = [
-    `From: ${(getPublicCopy().contactFromName ?? lodgeDisplayName() + ' Website').replace(/[\r\n"]/g, '')} <${from}>`,
+    `From: ${(plan?.fromName || getPublicCopy().contactFromName || lodgeDisplayName() + " Website").replace(/[\r\n"]/g, "")} <${from}>`,
     `To: <${to}>`,
     ...(safeEmail ? [`Reply-To: ${safeName} <${safeEmail}>`] : []),
     `Subject: ${encodeSubject(subject.replace(/[\r\n]/g, ""))}`,
