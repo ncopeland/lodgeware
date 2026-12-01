@@ -201,7 +201,7 @@ export default async function RootLayout({
                 body={headerDraft?.body ?? (tenant ? defaultHeaderLine(tenant) : "")}
                 baseBody={tenant ? defaultHeaderLine(tenant) : ""}
               >
-                <p className="tiny muted">Header line: {tenant ? defaultHeaderLine(tenant) : ""}</p>
+                {null}
               </EditableRegion>
             </div>
           ) : null}
@@ -218,7 +218,7 @@ export default async function RootLayout({
                   body={footerDraft?.body ?? (tenant ? defaultFooterLine(tenant) : "")}
                   baseBody={tenant ? defaultFooterLine(tenant) : ""}
                 >
-                  <span>{tenant ? defaultFooterLine(tenant) : ""}</span>
+                  <span>{footerText}</span>
                 </EditableRegion>
               ) : undefined
             }

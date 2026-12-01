@@ -92,6 +92,15 @@ a:hover { color: var(--accent); }
   padding: 0.45rem 0.85rem; border-radius: 999px;
 }
 
+[data-theme="celestial"] body {
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgba(212, 175, 55, 0.16), transparent 55%),
+    radial-gradient(900px 500px at 100% 0%, rgba(28, 42, 77, 0.12), transparent 50%),
+    linear-gradient(180deg, #eef1f8 0%, var(--bg) 40%, #e6eaf3 100%);
+}
+[data-theme="celestial"] .site-header {
+  background: rgba(247, 248, 252, 0.94);
+}
 [data-theme="celestial"] .nav a[aria-current="page"] {
   text-decoration-color: #d4af37;
 }

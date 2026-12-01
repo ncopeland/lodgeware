@@ -53,6 +53,16 @@ export default async function RosterPage({
       })
     : [];
   const byEmail = new Map(users.map((u) => [u.email, u]));
+  const otherAccounts = canGrant
+    ? await prisma.user.findMany({
+        where: {
+          lodgeId: lodge.id,
+          ...(emails.length ? { email: { notIn: emails } } : {}),
+        },
+        select: { id: true, email: true, name: true, role: true, canEditSite: true },
+        orderBy: { email: "asc" },
+      })
+    : [];
 
   const sent = String(sp.sent ?? "");
   const err = String(sp.err ?? "");
@@ -296,6 +306,28 @@ export default async function RosterPage({
           )}
         </tbody>
       </table>
+      {otherAccounts.length ? (
+        <section style={{ marginTop: "1.5rem" }}>
+          <h2>Other accounts</h2>
+          <p className="muted tiny">These sign-in accounts are not on the roster. Web editor does not change their role.</p>
+          <ul className="ledger-list">
+            {otherAccounts.map((account) => (
+              <li key={account.id}>
+                <form className="stack" action={setWebEditorGrant}>
+                  <strong>{account.name || account.email}</strong>
+                  <span className="tiny muted">{account.email} · {account.role}</span>
+                  <input type="hidden" name="userId" value={account.id} />
+                  <label className="check-row" htmlFor={`web-editor-${account.id}`}>
+                    <input id={`web-editor-${account.id}`} type="checkbox" name="canEditSite" defaultChecked={account.canEditSite} />
+                    <span>Web editor</span>
+                  </label>
+                  <button type="submit">Save Web editor</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </>
   );
 }
