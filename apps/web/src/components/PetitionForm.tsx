@@ -2,6 +2,7 @@
 
 import { FormEvent, useMemo, useState, type ChangeEvent } from "react";
 import { TurnstileWidget, resetTurnstile } from "@/components/TurnstileWidget";
+import { isSafeFilledPetitionPdfHref } from "@/lib/petition-pdf-link";
 import type { PetitionField, PetitionFormConfig } from "@/lib/petition";
 
 type Prefills = {
@@ -65,6 +66,7 @@ export function PetitionForm({
   const [status, setStatus] = useState("");
   const [err, setErr] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const captchaRequired = Boolean(turnstileSiteKey);
 
   function setField(name: string, value: string) {
@@ -74,6 +76,7 @@ export function PetitionForm({
   async function onSubmit(ev: FormEvent<HTMLFormElement>) {
     ev.preventDefault();
     setErr(false);
+    setPdfUrl(null);
     setStatus("Submitting petition…");
     const el = ev.currentTarget;
     if (captchaRequired && !token) {
@@ -125,15 +128,24 @@ export function PetitionForm({
         gv?: string;
         checkoutUrl?: string;
         feeStatus?: string;
+        pdfUrl?: string;
       };
       if (!res.ok || !data.ok) {
         throw new Error(data.error || "Submit failed");
       }
+      const filledPdf =
+        typeof data.pdfUrl === "string" && isSafeFilledPetitionPdfHref(data.pdfUrl)
+          ? data.pdfUrl
+          : null;
       if (data.checkoutUrl) {
-        setStatus("Petition saved — redirecting to secure card checkout…");
+        setPdfUrl(filledPdf);
+        setStatus(
+          "Petition saved — redirecting to secure card checkout. After payment, this page links to your prefilled Form No. 8."
+        );
         window.location.href = data.checkoutUrl;
         return;
       }
+      setPdfUrl(filledPdf);
       el.reset();
       setValues(initial);
       setToken(null);
@@ -223,12 +235,16 @@ export function PetitionForm({
       field.type === "email" || field.type === "tel" || field.type === "date"
         ? field.type
         : "text";
+    const help =
+      field.name === "signature" && form.id === "iowa-form-8"
+        ? `${field.help ?? ""} The official Form No. 8 PDF leaves the signature line blank for you to sign by hand.`.trim()
+        : field.help;
 
     return (
       <label key={field.name}>
         <span className="field-label">{field.label}</span>
         <input type={inputType} {...common} autoComplete="off" />
-        {field.help && <span className="muted tiny field-help">{field.help}</span>}
+        {help && <span className="muted tiny field-help">{help}</span>}
       </label>
     );
   }
@@ -269,6 +285,22 @@ export function PetitionForm({
         >
           {status}
         </p>
+      )}
+      {pdfUrl && (
+        <div className="petition-pdf-result">
+          <a
+            className="btn btn-primary"
+            href={pdfUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open your prefilled Form No. 8 (PDF)
+          </a>
+          <p className="muted tiny">
+            Opens the official petition in a new tab. Print it and sign on the
+            signature line. Form No. 8 has no electronic signature field.
+          </p>
+        </div>
       )}
     </form>
   );

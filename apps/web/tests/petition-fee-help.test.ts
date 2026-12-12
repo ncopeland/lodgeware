@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { petitionFeeCents } from "../src/lib/payments/config";
 import {
   applyFeeHelp,
   resolvePetitionConfig,
@@ -25,5 +26,15 @@ describe("petition fee help", () => {
     const custom = "The Example Lodge initiation fee for the three degrees is $100.";
     const form = applyFeeHelp(resolvePetitionConfig().form, custom);
     assert.equal(feeHelpOf(form), custom);
+  });
+
+  it("treats a blank or zero fee as no charge and keeps positive amounts", () => {
+    assert.deepEqual(petitionFeeCents(""), { ok: true, cents: 0 });
+    assert.deepEqual(petitionFeeCents("0"), { ok: true, cents: 0 });
+    assert.deepEqual(petitionFeeCents("$0.00"), { ok: true, cents: 0 });
+    assert.deepEqual(petitionFeeCents("150"), { ok: true, cents: 15000 });
+    assert.deepEqual(petitionFeeCents("150.50"), { ok: true, cents: 15050 });
+    assert.deepEqual(petitionFeeCents("free"), { ok: false });
+    assert.deepEqual(petitionFeeCents("-5"), { ok: false });
   });
 });

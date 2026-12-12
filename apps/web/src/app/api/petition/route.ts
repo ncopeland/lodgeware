@@ -4,6 +4,9 @@ import {
   type GvPetitionPayload,
 } from "@/lib/integrations/grandview";
 import { sendPetitionMail } from "@/lib/mail";
+import { lodgeUsesOfficialForm8 } from "@/lib/fill-petition-pdf";
+import { filledPetitionPdfUrl } from "@/lib/petition-pdf-link";
+import { mintPetitionPdfToken } from "@/lib/petition-pdf-token";
 import {
   flattenFields,
   fullNameFromAnswers,
@@ -20,7 +23,7 @@ import { scopeIsGvSot } from "@/lib/source-of-truth";
 import { clientIp, verifyCaptchaOrTicket } from "@/lib/turnstile";
 import {
   lodgeStripeReady,
-  parseMoneyToCents,
+  petitionFeeCents,
   siteOrigin,
 } from "@/lib/payments/config";
 import { createStripeProvider } from "@/lib/payments/stripe";
@@ -151,9 +154,8 @@ export async function POST(req: Request) {
   const email = answers.email || "";
   const phone = answers.cell_phone || answers.home_phone || "";
 
-  const feeRaw = answers.fee_enclosed || "";
-  let feeCents = feeRaw ? parseMoneyToCents(feeRaw) : null;
-  if (feeRaw && feeCents === null) {
+  const feeParsed = petitionFeeCents(answers.fee_enclosed || "");
+  if (!feeParsed.ok) {
     return NextResponse.json(
       {
         ok: false,
@@ -162,7 +164,7 @@ export async function POST(req: Request) {
       { status: 422 }
     );
   }
-  feeCents = feeCents ?? 0;
+  const feeCents = feeParsed.cents;
 
   const tenant = loadTenantFile();
   const wantFeeCheckout =
@@ -213,6 +215,12 @@ export async function POST(req: Request) {
         feeStatus,
       },
     });
+
+    const pdfToken = lodgeUsesOfficialForm8(petitionCfg)
+      ? mintPetitionPdfToken(submission.id)
+      : null;
+    const pdfUrl = pdfToken ? filledPetitionPdfUrl(pdfToken) : undefined;
+    const pdfParam = pdfToken ? `&pdf=${encodeURIComponent(pdfToken)}` : "";
 
     let gvStatus: "synced" | "pending_api" | "skipped" | "failed" | "disabled" =
       "skipped";
@@ -302,8 +310,8 @@ export async function POST(req: Request) {
           memberEmail: email,
           customerName: name,
           productName: `${tenant.name} No. ${tenant.number} — Petition fee`,
-          successUrl: `${origin}/join?paid=1&sid=${submission.id}`,
-          cancelUrl: `${origin}/join?paid=0&sid=${submission.id}`,
+          successUrl: `${origin}/join?paid=1&sid=${submission.id}${pdfParam}`,
+          cancelUrl: `${origin}/join?paid=0&sid=${submission.id}${pdfParam}`,
         });
         await prisma.petitionSubmission.update({
           where: { id: submission.id },
@@ -334,7 +342,10 @@ export async function POST(req: Request) {
           notes +
           `\n\nFee: ${feeCents ? `$${(feeCents / 100).toFixed(2)} (${feeStatus})` : "none"}` +
           `\nGV sync: ${gvStatus}\nSubmission: ${submission.id}` +
-          (checkoutUrl ? `\nStripe Checkout: started` : ""),
+          (checkoutUrl ? `\nStripe Checkout: started` : "") +
+          (pdfToken
+            ? "\nPrefilled Form No. 8 is in the candidate pipeline for officers. The signature line is blank for a wet signature."
+            : ""),
         ip,
         ua: req.headers.get("user-agent") ?? undefined,
       });
@@ -348,6 +359,7 @@ export async function POST(req: Request) {
       gv: gvStatus,
       feeStatus,
       checkoutUrl,
+      pdfUrl,
     });
   } catch (e) {
     console.error("petition failed", e);

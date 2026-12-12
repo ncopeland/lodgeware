@@ -2,7 +2,7 @@ import { readFile } from "fs/promises";
 import { NextResponse } from "next/server";
 import {
   fillPetitionPdf,
-  petitionDownloadName,
+  petitionPdfHeaders,
   safePetitionTemplatePath,
 } from "@/lib/fill-petition-pdf";
 import { getLodge, getPetitionConfig } from "@/lib/tenant";
@@ -29,14 +29,8 @@ export async function GET() {
       lodgeCity: lodge.city,
       feeCents: petition.defaultFeeCents ?? null,
     });
-    const filename = petitionDownloadName(petition.pdfDownloadName);
     return new NextResponse(Buffer.from(filled), {
-      headers: {
-        "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="${filename}"`,
-        "Cache-Control": "private, no-store",
-        "X-Content-Type-Options": "nosniff",
-      },
+      headers: petitionPdfHeaders(petition.pdfDownloadName, "attachment"),
     });
   } catch (e) {
     console.error("petition pdf failed", e);

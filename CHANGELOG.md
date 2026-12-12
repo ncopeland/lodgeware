@@ -2,6 +2,11 @@
 
 LodgeWare versions follow [semver](https://semver.org). Each production host can run one versioned codebase; per-lodge state (tenant file, `.env`, database, uploads) lives in a data directory and is not replaced by an upgrade.
 
+## Unreleased
+
+- Iowa electronic petitions fill Grand Lodge Form No. 8 with the petitioner's answers. After submit, and again when Stripe checkout returns to the Join page, a link opens that PDF in a new tab. The link is a signed address that expires after 30 days. The form's signature line stays blank for a handwritten signature. Officers who manage the candidate pipeline can open the same PDF.
+- A petition fee of 0, which is the form default, is accepted as no fee. A positive amount is still required to be a dollar figure.
+
 ## v0.8.2 — 2026-11-28
 
 - Security: unauthenticated requests to the members portal, `/setup`, `/admin`, `/api/portal`, and `/api/push` are rejected in middleware before any protected page or API handler runs. Signed-out visitors are redirected to sign in; members APIs return 401. The gate covers plain requests, RSC (`RSC: 1`), and prefetch (`?_rsc=`), so a 307 no longer includes portal page content in the body. Layouts and pages keep their session checks.

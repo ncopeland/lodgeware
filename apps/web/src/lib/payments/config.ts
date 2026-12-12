@@ -36,6 +36,22 @@ export function parseMoneyToCents(raw: string): number | null {
   return Math.round(dollars * 100);
 }
 
+/**
+ * Petition "Fee Enclosed". Blank and zero are no fee. A positive amount is
+ * cents. Anything else is not a dollar amount.
+ */
+export function petitionFeeCents(
+  raw: string,
+): { ok: true; cents: number } | { ok: false } {
+  const text = raw.trim();
+  if (!text) return { ok: true, cents: 0 };
+  const cents = parseMoneyToCents(text);
+  if (cents != null) return { ok: true, cents };
+  const zero = text.replace(/[$,\s]/g, "");
+  if (/^0(?:\.0{1,2})?$/.test(zero)) return { ok: true, cents: 0 };
+  return { ok: false };
+}
+
 export function siteOrigin(): string {
   const explicit =
     process.env.SITE_URL?.trim().replace(/\/$/, "") ||
