@@ -1,6 +1,7 @@
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { getLodge } from "@/lib/tenant";
+import { lodgeUsesOfficialForm8 } from "@/lib/fill-petition-pdf";
+import { getLodge, getPetitionConfig } from "@/lib/tenant";
 import { canManagePipeline } from "@/lib/roles";
 import { advancePipelineStage, upsertPipelinePerson } from "@/lib/actions";
 import { requireModule } from "@/lib/modules";
@@ -31,9 +32,16 @@ export default async function PipelinePage({
   const session = await getSession();
   const lodge = await getLodge();
   const canEdit = canManagePipeline(session?.user?.role);
+  const form8 = lodgeUsesOfficialForm8(getPetitionConfig());
   const people = await prisma.pipelinePerson.findMany({
     where: { lodgeId: lodge.id },
     orderBy: [{ stage: "asc" }, { name: "asc" }],
+    include: {
+      petitions: {
+        orderBy: { createdAt: "desc" },
+        select: { id: true, createdAt: true },
+      },
+    },
   });
 
   const flashFor = (anchor: string) =>
@@ -124,6 +132,22 @@ export default async function PipelinePage({
               {p.mentorName && ` · Mentor: ${p.mentorName}`}
             </p>
             {p.notes && <p>{p.notes}</p>}
+            {canEdit && form8 && p.petitions.length > 0 && (
+              <p className="petition-pdf-links">
+                {p.petitions.map((sub) => (
+                  <a
+                    key={sub.id}
+                    className="btn btn-secondary"
+                    href={`/api/portal/petitions/${sub.id}/pdf`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Open prefilled Form No. 8
+                    {p.petitions.length > 1 ? ` (${formatDay(sub.createdAt)})` : ""}
+                  </a>
+                ))}
+              </p>
+            )}
             <p className="tiny muted">
               Petition {formatDay(p.petitionAt) || "—"} · EA{" "}
               {formatDay(p.eaAt) || "—"} · FC{" "}

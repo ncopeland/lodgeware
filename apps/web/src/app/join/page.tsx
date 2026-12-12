@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PetitionForm } from "@/components/PetitionForm";
+import {
+  filledPetitionPdfUrl,
+  isPetitionPdfTokenShape,
+} from "@/lib/petition-pdf-link";
 import { getLodge, getPetitionConfig, loadTenantFile } from "@/lib/tenant";
 import { lodgeStripeReady } from "@/lib/payments/config";
 import { turnstileSiteKey } from "@/lib/turnstile";
@@ -29,6 +33,8 @@ export default async function JoinPage({
   const tenant = loadTenantFile();
   const sp = (await searchParams) || {};
   const paid = String(sp.paid ?? "");
+  const pdfToken = String(Array.isArray(sp.pdf) ? sp.pdf[0] : (sp.pdf ?? ""));
+  const pdfHref = isPetitionPdfTokenShape(pdfToken) ? filledPetitionPdfUrl(pdfToken) : null;
 
   if (!petition.enabled) {
     return (
@@ -61,6 +67,22 @@ export default async function JoinPage({
           petition fee to the lodge later (cash/check) or{" "}
           <Link href="/visit#contact">contact us</Link>.
         </p>
+      )}
+      {pdfHref && (
+        <div className="flash petition-pdf-result" role="status">
+          <a
+            className="btn btn-primary"
+            href={pdfHref}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open your prefilled Form No. 8 (PDF)
+          </a>
+          <p className="muted tiny">
+            Opens the official petition in a new tab. Print it and sign on the
+            signature line. Form No. 8 has no electronic signature field.
+          </p>
+        </div>
       )}
 
       <p className="lead" style={{ maxWidth: "42rem" }}>
